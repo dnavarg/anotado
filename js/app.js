@@ -211,9 +211,6 @@ function renderSidebar() {
       <button type="button" id="side-settings-btn" class="btn btn-ghost" style="width: 100%; justify-content: flex-start;">
         ⚙️ ${escapeHtml(t('app.settings'))}
       </button>
-      <div class="badge badge-green" style="justify-content: center; padding: 6px;">
-        ✓ ${escapeHtml(t('app.offlineBadge'))}
-      </div>
     </div>
   `;
 
