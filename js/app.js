@@ -6,8 +6,8 @@
 import { exportAllData, getAll, getById, importAllData, putRecord } from './core/db.js';
 import { detectBrowserLanguage, getLanguage, setLanguage, t } from './core/i18n.js';
 import { CURRENCIES, getDefaultCurrency, setDefaultCurrency } from './core/currency.js';
-import { applyTheme, getThemeMode, initThemeListener, isDarkActive } from './core/theme.js';
-import { closeModal, confirmModal, escapeHtml, openModal, showToast } from './core/ui.js';
+import { applyTheme, getNextQuickToggleMode, getSystemTheme, getThemeMode, initThemeListener, isDarkActive } from './core/theme.js';
+import { closeModal, confirmModal, escapeHtml, initFormValidationSync, openModal, showToast } from './core/ui.js';
 import { renderHome } from './modules/home.js';
 import { checkDueReminders, renderReminders } from './modules/reminders.js';
 import { renderNotes } from './modules/notes.js';
@@ -15,6 +15,13 @@ import { decodeSharePayload, importShoppingList, renderMarket } from './modules/
 
 let currentRoute = 'home';
 let currentParams = {};
+const supportsWebInstall = typeof Navigator !== 'undefined' && typeof Navigator.prototype.install === 'function';
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+});
 
 async function loadSettings() {
   const saved = await getById('settings', 'user_prefs');
@@ -41,12 +48,14 @@ function openSettingsModal() {
 
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  const systemLabelKey = getSystemTheme() === 'dark' ? 'settings.themeSystemDark' : 'settings.themeSystemLight';
+  const canInstall = !isStandalone && (supportsWebInstall || Boolean(deferredInstallPrompt));
 
   const html = `
     <div class="field">
       <label for="set-theme">${escapeHtml(t('settings.themeLabel'))}</label>
       <select id="set-theme" class="select">
-        <option value="system" ${theme === 'system' ? 'selected' : ''}>💻 ${escapeHtml(t('settings.themeSystem'))}</option>
+        <option value="system" ${theme === 'system' ? 'selected' : ''}>💻 ${escapeHtml(t(systemLabelKey))}</option>
         <option value="light" ${theme === 'light' ? 'selected' : ''}>☀️ ${escapeHtml(t('settings.themeLight'))}</option>
         <option value="dark" ${theme === 'dark' ? 'selected' : ''}>🌙 ${escapeHtml(t('settings.themeDark'))}</option>
       </select>
@@ -97,6 +106,15 @@ function openSettingsModal() {
       </div>
     </div>
 
+    ${canInstall ? `
+      <div class="field">
+        <label>${escapeHtml(t('settings.installLabel'))}</label>
+        <button type="button" id="btn-install-app" class="btn btn-primary">
+          📲 ${escapeHtml(t('settings.installBtn'))}
+        </button>
+      </div>
+    ` : ''}
+
     ${isIos && !isStandalone ? `
       <div class="card" style="background-color: var(--amber-soft); color: var(--amber-soft-text); border-color: var(--amber); font-size: 0.85rem; font-weight: 600; margin-bottom: 12px;">
         📱 ${escapeHtml(t('settings.iosTip'))}
@@ -109,6 +127,34 @@ function openSettingsModal() {
   `;
 
   openModal(t('settings.title'), html);
+
+  const installBtn = document.getElementById('btn-install-app');
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (installBtn.getAttribute('aria-disabled') === 'true') return;
+      installBtn.setAttribute('aria-disabled', 'true');
+      try {
+        if (supportsWebInstall) {
+          await navigator.install();
+          showToast(t('settings.installSuccess'));
+          installBtn.hidden = true;
+        } else if (deferredInstallPrompt) {
+          const promptEvent = deferredInstallPrompt;
+          deferredInstallPrompt = undefined;
+          await promptEvent.prompt();
+          const { outcome } = await promptEvent.userChoice;
+          showToast(outcome === 'accepted' ? t('settings.installSuccess') : t('settings.installCancelled'));
+          if (outcome === 'accepted') installBtn.hidden = true;
+        }
+      } catch (error) {
+        if (error?.name === 'AbortError') {
+          showToast(t('settings.installCancelled'));
+        }
+      } finally {
+        installBtn.removeAttribute('aria-disabled');
+      }
+    });
+  }
 
   document.getElementById('set-theme').addEventListener('change', async (e) => {
     applyTheme(e.target.value);
@@ -286,7 +332,7 @@ async function renderTopbar() {
   }
 
   document.getElementById('top-theme-btn').addEventListener('click', async () => {
-    const next = isDarkActive() ? 'light' : 'dark';
+    const next = getNextQuickToggleMode();
     applyTheme(next);
     await saveSettings({ themeMode: next });
     renderShell();
@@ -298,12 +344,28 @@ async function renderTopbar() {
 async function renderShell() {
   renderSidebar();
   await renderTopbar();
+  const toastRoot = document.getElementById('toast-root');
+  if (toastRoot) toastRoot.setAttribute('aria-label', t('app.notificationsRegion'));
 }
 
 export async function navigate(route, params = {}) {
   currentRoute = route;
   currentParams = params;
-  await renderApp();
+
+  const focusContent = () => {
+    document.getElementById('content')?.focus({ preventScroll: true });
+  };
+
+  if (typeof document.startViewTransition === 'function') {
+    const transition = document.startViewTransition(async () => {
+      await renderApp();
+    });
+    await transition.finished.catch(() => {});
+    focusContent();
+  } else {
+    await renderApp();
+    focusContent();
+  }
 }
 
 async function renderApp() {
@@ -430,6 +492,7 @@ async function init() {
 
   await loadSettings();
   initThemeListener(() => renderShell());
+  initFormValidationSync();
   initStickyBarObserver();
 
   const initialHash = parseHashRoute();

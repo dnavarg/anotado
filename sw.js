@@ -1,4 +1,4 @@
-const CACHE_NAME = 'anotado-v1.7.1';
+const CACHE_NAME = 'anotado-v2.0.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

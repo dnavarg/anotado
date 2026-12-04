@@ -19,7 +19,7 @@
   <script type="module">
     import { TRANSLATIONS, setLanguage, t } from '../js/core/i18n.js';
     import { formatMoney, parseNumericInput, parseQuantityInput } from '../js/core/currency.js';
-    import { applyTheme, getThemeMode } from '../js/core/theme.js';
+    import { applyTheme, getNextQuickToggleMode, getSystemTheme, getThemeMode } from '../js/core/theme.js';
     import { setDatabaseName, createId, putRecord, getById, getByIndex, deleteRecord, deleteByIndex } from '../js/core/db.js';
     import { generateQrSvg } from '../js/core/qr.js';
     import {
@@ -66,6 +66,11 @@
       assert('Theme dark aplicado', document.documentElement.getAttribute('data-theme') === 'dark' && getThemeMode() === 'dark');
       applyTheme('light');
       assert('Theme light aplicado', document.documentElement.getAttribute('data-theme') === 'light' && getThemeMode() === 'light');
+      const sysTheme = getSystemTheme();
+      applyTheme(sysTheme === 'dark' ? 'light' : 'dark');
+      assert('Quick toggle revierte a system al coincidir con SO', getNextQuickToggleMode() === 'system');
+      applyTheme('system');
+      assert('Theme system aplicado', getThemeMode() === 'system' && document.documentElement.getAttribute('data-theme') === sysTheme);
 
       // Gate 0: IndexedDB
       const testId = createId();

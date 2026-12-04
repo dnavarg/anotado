@@ -24,7 +24,8 @@ export const TRANSLATIONS = {
       updateAvailable: 'Hay una nueva versión disponible',
       updateNow: 'Actualizar',
       maxLabel: 'Máx:',
-      localeCode: 'es-CL'
+      localeCode: 'es-CL',
+      notificationsRegion: 'Notificaciones'
     },
     home: {
       greeting: 'Hola, buen día',
@@ -47,6 +48,8 @@ export const TRANSLATIONS = {
       title: 'Configuración',
       themeLabel: 'Tema de Pantalla',
       themeSystem: 'Automático (Sistema)',
+      themeSystemLight: 'Automático (Sistema: Claro)',
+      themeSystemDark: 'Automático (Sistema: Oscuro)',
       themeLight: 'Modo Claro',
       themeDark: 'Modo Oscuro',
       languageLabel: 'Idioma',
@@ -61,7 +64,11 @@ export const TRANSLATIONS = {
       backupExported: 'Respaldo descargado',
       backupImported: 'Datos restaurados correctamente',
       backupError: 'El archivo de respaldo no es válido',
-      iosTip: 'En iPhone, toca Compartir y "Agregar a pantalla de inicio" para proteger tus datos.'
+      iosTip: 'En iPhone, toca Compartir y "Agregar a pantalla de inicio" para proteger tus datos.',
+      installLabel: 'Instalar Aplicación',
+      installBtn: 'Instalar Anotado',
+      installSuccess: 'Aplicación instalada o abierta',
+      installCancelled: 'Instalación cancelada'
     },
     market: {
       title: 'Lista de Compras',
@@ -211,7 +218,8 @@ export const TRANSLATIONS = {
       updateAvailable: 'A new version is available',
       updateNow: 'Update',
       maxLabel: 'Max:',
-      localeCode: 'en-US'
+      localeCode: 'en-US',
+      notificationsRegion: 'Notifications'
     },
     home: {
       greeting: 'Hello, good day',
@@ -234,6 +242,8 @@ export const TRANSLATIONS = {
       title: 'Settings',
       themeLabel: 'Display Theme',
       themeSystem: 'Automatic (System)',
+      themeSystemLight: 'Automatic (System: Light)',
+      themeSystemDark: 'Automatic (System: Dark)',
       themeLight: 'Light Mode',
       themeDark: 'Dark Mode',
       languageLabel: 'Language',
@@ -248,7 +258,11 @@ export const TRANSLATIONS = {
       backupExported: 'Backup downloaded',
       backupImported: 'Data restored successfully',
       backupError: 'Invalid backup file',
-      iosTip: 'On iPhone, tap Share and "Add to Home Screen" to keep your data safe.'
+      iosTip: 'On iPhone, tap Share and "Add to Home Screen" to keep your data safe.',
+      installLabel: 'Install App',
+      installBtn: 'Install Anotado',
+      installSuccess: 'App installed or opened',
+      installCancelled: 'Installation cancelled'
     },
     market: {
       title: 'Grocery List',

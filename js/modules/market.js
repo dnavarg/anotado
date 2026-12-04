@@ -970,9 +970,7 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
       </div>
 
       ${totals.hasBudget ? `
-        <div class="progress-track">
-          <div class="progress-fill ${totals.isExceeded ? 'exceeded' : ''}" style="width: ${totals.progressPct}%;"></div>
-        </div>
+        <progress class="budget-progress ${totals.isExceeded ? 'exceeded' : ''}" max="100" value="${Math.round(totals.progressPct)}" aria-label="${escapeHtml(t('market.budgetLabel'))}"></progress>
         <div class="totals-row" style="font-size: 0.85rem;">
           <span style="font-weight: 800; color: ${totals.isExceeded ? 'var(--danger)' : 'var(--primary)'};">
             ${totals.isExceeded

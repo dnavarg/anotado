@@ -55,9 +55,9 @@ flowchart TD
 | `#top-theme-btn` | Botón | Alterna rápido entre tema Claro (`☀️`) y Oscuro (`🌙`). |
 | `#top-settings-btn` | Botón | `⚙️` Abre el modal de Configuración. |
 | `#content` | Sección | Área central donde se dibuja la pantalla activa. |
-| `#sticky-bar` | Sección | Barra inferior fija (solo visible dentro de una lista activa; muestra totales y presupuesto). |
-| `#modal-root` | Sección | Contenedor flotante para formularios y confirmaciones (`#modal-close-btn` cierra). |
-| `#toast-root` | Sección | Avisos temporales arriba (`.toast`) con botón opcional (`.toast-action`: Deshacer / Actualizar). |
+| `#sticky-bar` | Sección | Barra inferior fija (solo visible dentro de una lista activa; muestra totales y `<progress class="budget-progress">`). |
+| `#modal-root` | `<dialog>` | Diálogo modal nativo (`closedby="any"`, `aria-labelledby="modal-title"`, `#modal-close-btn` cierra). |
+| `#toast-root` | Popover | Contenedor Top-Layer (`popover="manual"`, `role="region"`) con avisos (`.toast`), botón cerrar (`.toast-close`) y acción (`.toast-action`). |
 
 ---
 
@@ -158,6 +158,7 @@ flowchart TD
 | `#set-lang` | Selector | Idioma (`es`, `en`). |
 | `#set-curr` | Selector | Moneda principal (`CLP`, `USD`, `EUR`, `ARS`, `MXN`). |
 | `#btn-req-notif` | Botón | Solicita permiso de notificaciones al navegador. |
+| `#btn-install-app` | Botón | Instala la PWA mediante `navigator.install()` o `beforeinstallprompt` (visible si aplica). |
 | `#btn-export-backup` | Botón | Descarga respaldo completo de IndexedDB en JSON. |
 | `#btn-import-backup` | Botón | Dispara `#input-import-file` para restaurar un respaldo JSON. |
 | `#set-done` | Botón | Cierra el modal de configuración. |
