@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Anotado - Notas, Recordatorios y Súper",
+  "name": "Anotado - Notas, Recordatorios y Compras",
   "short_name": "Anotado",
-  "description": "Aplicación offline para notas rápidas, recordatorios y lista de supermercado con calculadora de precios y presupuesto.",
+  "description": "Aplicación offline para notas rápidas, recordatorios y listas de compras con calculadora de precios y presupuesto.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
