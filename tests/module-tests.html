@@ -33,7 +33,7 @@
       parseListImportPayload,
       parseLocalDateToNoonMs
     } from '../js/modules/market.js';
-    import { buildPurchaseReport, formatReportForShare } from '../js/modules/reports.js';
+    import { buildPurchaseReport, formatAnnualSummaryCsv, formatAnnualSummaryText, formatReportForShare } from '../js/modules/reports.js';
 
     setDatabaseName('AnotadoDB_test');
 
@@ -244,6 +244,30 @@
 
       const shareReportText = formatReportForShare(yearReport, '2026');
       assert('formatReportForShare incluye totales y categorías', shareReportText.includes('2026') && shareReportText.includes('Carnes'));
+
+      // Gate 5+: Resumen Anual (comparativo mes a mes + CSV + texto)
+      assert('annualSummary calcula promedio, mes mayor/menor y variación mensual',
+        yearReport.annualSummary.avgMonthlySpent === 7000 &&
+        yearReport.annualSummary.highestMonth?.month === 1 &&
+        yearReport.annualSummary.lowestMonth?.month === 2 &&
+        yearReport.annualSummary.monthlyRows[0].shareOfMaxPct === 100 &&
+        yearReport.annualSummary.monthlyRows[1].shareOfMaxPct === 75 &&
+        yearReport.annualSummary.monthlyRows[1].deltaFromPrevPct === -25
+      );
+      assert('annualSummary conserva el año completo aunque se filtre un mes',
+        febReport.annualSummary.totalSpent === 14000 &&
+        febReport.annualSummary.monthlyRows.length === 2
+      );
+
+      const annualText = formatAnnualSummaryText(yearReport.annualSummary, 'es-CL');
+      assert('formatAnnualSummaryText incluye comparativo mes a mes y variación',
+        annualText.includes('2026') && annualText.includes('Enero') && annualText.includes('Febrero') && annualText.includes('-25%') && annualText.includes('Carnes')
+      );
+
+      const annualCsv = formatAnnualSummaryCsv(yearReport.annualSummary, 'es-CL');
+      assert('formatAnnualSummaryCsv genera CSV con BOM y filas mensuales',
+        annualCsv.startsWith('\uFEFF') && annualCsv.includes('Mes,Compras,Gastado') && annualCsv.includes('Enero') && annualCsv.includes('Febrero')
+      );
 
       const passed = results.filter((r) => r.ok).length;
       const root = document.getElementById('results');

@@ -6,7 +6,7 @@
 import { getAll } from '../core/db.js';
 import { t } from '../core/i18n.js';
 import { CURRENCIES, formatMoney, getDefaultCurrency } from '../core/currency.js';
-import { escapeHtml } from '../core/ui.js';
+import { closeModal, escapeHtml, openModal, showToast } from '../core/ui.js';
 import {
   buildCompletedSummary,
   parseLocalDateToNoonMs,
@@ -107,26 +107,79 @@ export function buildPurchaseReport(lists, allProducts, { year = null, month = '
     monthMap.set(p.month, entry);
   }
 
-  const monthlyRows = [...monthMap.values()]
-    .sort((a, b) => a.month - b.month)
-    .map((m) => {
-      const spent = m.spentMinor / factor;
-      const budgeted = m.budgetMinor / factor;
-      const hasBudget = m.budgetMinor > 0;
-      const diff = (m.budgetMinor - m.spentMinor) / factor;
-      const isExceeded = hasBudget && m.spentMinor > m.budgetMinor;
-      const progressPct = hasBudget ? Math.min(100, (m.spentMinor / m.budgetMinor) * 100) : 0;
-      return {
-        month: m.month,
-        spent,
-        budgeted,
-        hasBudget,
-        diff,
-        isExceeded,
-        progressPct,
-        tripsCount: m.tripsCount
-      };
-    });
+  const sortedMonths = [...monthMap.values()].sort((a, b) => a.month - b.month);
+  const maxMonthSpentMinor = sortedMonths.reduce((max, m) => Math.max(max, m.spentMinor), 0);
+
+  const monthlyRows = sortedMonths.map((m, idx) => {
+    const prev = idx > 0 ? sortedMonths[idx - 1] : null;
+    const spent = m.spentMinor / factor;
+    const budgeted = m.budgetMinor / factor;
+    const hasBudget = m.budgetMinor > 0;
+    const diff = (m.budgetMinor - m.spentMinor) / factor;
+    const isExceeded = hasBudget && m.spentMinor > m.budgetMinor;
+    const progressPct = hasBudget ? Math.min(100, (m.spentMinor / m.budgetMinor) * 100) : 0;
+    const shareOfMaxPct = maxMonthSpentMinor > 0 ? Math.round((m.spentMinor / maxMonthSpentMinor) * 100) : 0;
+    const deltaFromPrevPct = prev && prev.spentMinor > 0
+      ? Math.round(((m.spentMinor - prev.spentMinor) / prev.spentMinor) * 100)
+      : null;
+    return {
+      month: m.month,
+      spent,
+      budgeted,
+      hasBudget,
+      diff,
+      isExceeded,
+      progressPct,
+      shareOfMaxPct,
+      deltaFromPrevPct,
+      tripsCount: m.tripsCount
+    };
+  });
+
+  // Resumen anual completo del año seleccionado (independiente del filtro mensual)
+  const yearSpentMinor = sortedMonths.reduce((s, m) => s + m.spentMinor, 0);
+  const yearBudgetMinor = sortedMonths.reduce((s, m) => s + m.budgetMinor, 0);
+  const yearCatAccum = new Map();
+  for (const p of yearPurchases) {
+    for (const [cat, info] of Object.entries(p.byCategory || {})) {
+      const prev = yearCatAccum.get(cat) || { minor: 0, count: 0 };
+      prev.minor += Math.round((Number(info.spent) || 0) * factor);
+      prev.count += Number(info.count) || 0;
+      yearCatAccum.set(cat, prev);
+    }
+  }
+  const yearCategories = [...yearCatAccum.entries()]
+    .map(([category, val]) => ({
+      category,
+      spent: val.minor / factor,
+      count: val.count,
+      pct: yearSpentMinor > 0 ? Math.round((val.minor / yearSpentMinor) * 100) : 0
+    }))
+    .sort((a, b) => b.spent - a.spent);
+
+  const highestRow = monthlyRows.length > 0
+    ? monthlyRows.reduce((best, r) => (r.spent > best.spent ? r : best), monthlyRows[0])
+    : null;
+  const lowestRow = monthlyRows.length > 1
+    ? monthlyRows.reduce((best, r) => (r.spent < best.spent ? r : best), monthlyRows[0])
+    : null;
+
+  const annualSummary = {
+    year: activeYear,
+    currency: activeCurrency,
+    activeMonthsCount: monthlyRows.length,
+    tripsCount: yearPurchases.length,
+    totalSpent: yearSpentMinor / factor,
+    totalBudgeted: yearBudgetMinor / factor,
+    hasBudget: yearBudgetMinor > 0,
+    budgetDiff: (yearBudgetMinor - yearSpentMinor) / factor,
+    isExceeded: yearBudgetMinor > 0 && yearSpentMinor > yearBudgetMinor,
+    avgMonthlySpent: monthlyRows.length > 0 ? Math.round(yearSpentMinor / monthlyRows.length) / factor : 0,
+    highestMonth: highestRow ? { month: highestRow.month, spent: highestRow.spent } : null,
+    lowestMonth: lowestRow ? { month: lowestRow.month, spent: lowestRow.spent } : null,
+    monthlyRows,
+    categories: yearCategories
+  };
 
   const activeMonth = month !== 'ALL' && month != null && month !== '' ? Number(month) : 'ALL';
   const filteredPurchases = activeMonth === 'ALL'
@@ -182,6 +235,7 @@ export function buildPurchaseReport(lists, allProducts, { year = null, month = '
     isExceeded,
     progressPct,
     monthlyRows,
+    annualSummary,
     categories,
     purchases
   };
@@ -192,10 +246,90 @@ function getMonthName(monthNum, locale) {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
+function formatDeltaBadgeText(delta) {
+  if (delta == null || delta === 0) return '';
+  return delta > 0 ? `▲ +${delta}%` : `▼ ${delta}%`;
+}
+
+/**
+ * Formatea el resumen anual completo (comparativo mes a mes + categorías) para compartir o copiar.
+ */
+export function formatAnnualSummaryText(annualSummary, locale = t('app.localeCode')) {
+  const lines = [
+    `📊 *${t('reports.annualSummaryTitle')} ${annualSummary.year}*`,
+    '',
+    `*${t('reports.totalSpent')}:* ${formatMoney(annualSummary.totalSpent, annualSummary.currency)}`
+  ];
+
+  if (annualSummary.hasBudget) {
+    lines.push(`*${t('reports.totalBudgeted')}:* ${formatMoney(annualSummary.totalBudgeted, annualSummary.currency)}`);
+    const diffLabel = annualSummary.isExceeded ? t('reports.budgetOver') : t('reports.budgetSaved');
+    lines.push(`*${diffLabel}:* ${formatMoney(Math.abs(annualSummary.budgetDiff), annualSummary.currency)}`);
+  }
+
+  if (annualSummary.activeMonthsCount > 0) {
+    lines.push(`*${t('reports.avgMonthly')}:* ${formatMoney(annualSummary.avgMonthlySpent, annualSummary.currency)}`);
+  }
+  if (annualSummary.highestMonth) {
+    lines.push(`*${t('reports.highestMonth')}:* ${getMonthName(annualSummary.highestMonth.month, locale)} (${formatMoney(annualSummary.highestMonth.spent, annualSummary.currency)})`);
+  }
+  if (annualSummary.lowestMonth) {
+    lines.push(`*${t('reports.lowestMonth')}:* ${getMonthName(annualSummary.lowestMonth.month, locale)} (${formatMoney(annualSummary.lowestMonth.spent, annualSummary.currency)})`);
+  }
+
+  if (annualSummary.monthlyRows.length > 0) {
+    lines.push('', `*${t('reports.monthlyBreakdown')}:*`);
+    for (const row of annualSummary.monthlyRows) {
+      const mName = getMonthName(row.month, locale);
+      const budgetPart = row.hasBudget ? ` / ${formatMoney(row.budgeted, annualSummary.currency)}` : '';
+      const deltaPart = row.deltaFromPrevPct != null && row.deltaFromPrevPct !== 0
+        ? ` (${formatDeltaBadgeText(row.deltaFromPrevPct)} ${t('reports.vsPrevMonth')})`
+        : '';
+      lines.push(`• ${mName}: ${formatMoney(row.spent, annualSummary.currency)}${budgetPart}${deltaPart}`);
+    }
+  }
+
+  if (annualSummary.categories.length > 0) {
+    lines.push('', `*${t('reports.categoryBreakdown')}:*`);
+    for (const c of annualSummary.categories) {
+      lines.push(`• ${t('market.categories.' + c.category)}: ${formatMoney(c.spent, annualSummary.currency)} (${c.pct}%)`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+function escapeCsvCell(val) {
+  const str = String(val ?? '');
+  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
+
+/**
+ * Genera una tabla CSV (UTF-8 con BOM) con el comparativo mensual del año seleccionado.
+ */
+export function formatAnnualSummaryCsv(annualSummary, locale = t('app.localeCode')) {
+  const rows = [t('reports.csvHeader')];
+  for (const row of annualSummary.monthlyRows) {
+    rows.push([
+      escapeCsvCell(getMonthName(row.month, locale)),
+      row.tripsCount,
+      row.spent,
+      row.budgeted,
+      row.diff,
+      row.deltaFromPrevPct == null ? '' : `${row.deltaFromPrevPct}%`
+    ].join(','));
+  }
+  return '\uFEFF' + rows.join('\r\n');
+}
+
 /**
  * Formatea un reporte en texto plano para compartir por WhatsApp / mensajería.
  */
 export function formatReportForShare(report, periodLabel) {
+  if (report.month === 'ALL' && report.annualSummary) {
+    return formatAnnualSummaryText(report.annualSummary, t('app.localeCode'));
+  }
+
   const lines = [
     `📊 *${t('reports.title')} (${periodLabel})*`,
     '',
@@ -216,6 +350,89 @@ export function formatReportForShare(report, periodLabel) {
   }
 
   return lines.join('\n');
+}
+
+function openAnnualSummaryModal(report, locale) {
+  const annual = report.annualSummary;
+  const html = `
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="report-mini-stats" style="margin-bottom: 0;">
+        <div class="report-mini-stat">
+          <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(t('reports.totalSpent'))}</div>
+          <div class="mono-num" style="font-size: 1.05rem; color: var(--primary); margin-top: 2px;">${escapeHtml(formatMoney(annual.totalSpent, annual.currency))}</div>
+        </div>
+        <div class="report-mini-stat">
+          <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(t('reports.avgMonthly'))}</div>
+          <div class="mono-num" style="font-size: 1.05rem; margin-top: 2px;">${escapeHtml(formatMoney(annual.avgMonthlySpent, annual.currency))}</div>
+        </div>
+        ${annual.highestMonth ? `
+          <div class="report-mini-stat">
+            <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(t('reports.highestMonth'))}</div>
+            <div style="font-weight: 800; font-size: 0.9rem; margin-top: 2px;">${escapeHtml(getMonthName(annual.highestMonth.month, locale))}</div>
+            <div class="mono-num" style="font-size: 0.85rem; color: var(--danger);">${escapeHtml(formatMoney(annual.highestMonth.spent, annual.currency))}</div>
+          </div>
+        ` : ''}
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto;">
+        ${annual.monthlyRows.map((row) => {
+          const deltaText = formatDeltaBadgeText(row.deltaFromPrevPct);
+          return `
+            <div class="report-mini-stat" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <div>
+                <div style="font-weight: 800;">${escapeHtml(getMonthName(row.month, locale))}</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted);">
+                  ${row.tripsCount} ${escapeHtml(row.tripsCount === 1 ? t('reports.tripSingle') : t('reports.tripsCount'))}
+                  ${deltaText ? ` · <span style="font-weight: 700; color: ${row.deltaFromPrevPct > 0 ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(deltaText)}</span>` : ''}
+                </div>
+              </div>
+              <div style="text-align: right;">
+                <div class="mono-num" style="color: ${row.isExceeded ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(formatMoney(row.spent, annual.currency))}</div>
+                ${row.hasBudget ? `<div style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(t('reports.budgetLabel') || t('market.budgetLabel'))}: ${escapeHtml(formatMoney(row.budgeted, annual.currency))}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <button type="button" id="btn-annual-copy" class="btn btn-primary" style="width: 100%;">
+          💬 ${escapeHtml(t('reports.copyAnnualBtn'))}
+        </button>
+        <button type="button" id="btn-annual-csv" class="btn btn-ghost" style="width: 100%;">
+          📄 ${escapeHtml(t('reports.downloadCsvBtn'))}
+        </button>
+      </div>
+    </div>
+  `;
+
+  openModal(`${t('reports.annualSummaryTitle')} ${annual.year}`, html);
+
+  document.getElementById('btn-annual-copy')?.addEventListener('click', async () => {
+    const text = formatAnnualSummaryText(annual, locale);
+    const done = await shareOrCopy({
+      title: `${t('reports.annualSummaryTitle')} ${annual.year}`,
+      text,
+      successToast: t('reports.reportCopied'),
+      fallbackTitle: t('reports.annualSummaryTitle')
+    });
+    if (done) closeModal();
+  });
+
+  document.getElementById('btn-annual-csv')?.addEventListener('click', () => {
+    const csv = formatAnnualSummaryCsv(annual, locale);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `anotado-resumen-${annual.year}-${annual.currency}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(t('reports.csvDownloaded'));
+    closeModal();
+  });
 }
 
 /**
@@ -254,6 +471,11 @@ export async function renderReports(container, { navigate } = {}) {
           <button type="button" id="btn-reports-back" class="btn btn-sm btn-ghost">
             ◀ ${escapeHtml(t('market.backToLists'))}
           </button>
+          ${report.annualSummary.tripsCount > 0 ? `
+            <button type="button" id="btn-annual-summary" class="btn btn-sm btn-ghost">
+              📆 ${escapeHtml(t('reports.annualSummaryBtn'))}
+            </button>
+          ` : ''}
           ${report.tripsCount > 0 ? `
             <button type="button" id="btn-reports-share" class="btn btn-sm btn-primary">
               💬 ${escapeHtml(t('reports.shareReport'))}
@@ -300,6 +522,13 @@ export async function renderReports(container, { navigate } = {}) {
               </div>
             ` : ''}
           </div>
+          ${report.month !== 'ALL' ? `
+            <div style="margin-top: 12px;">
+              <button type="button" id="btn-back-to-annual" class="btn btn-sm btn-ghost">
+                📆 ${escapeHtml(t('reports.backToAnnual'))}
+              </button>
+            </div>
+          ` : ''}
         </div>
 
         ${report.tripsCount === 0 ? `
@@ -348,21 +577,52 @@ export async function renderReports(container, { navigate } = {}) {
                 <h2 style="margin: 0; font-size: 1.05rem; font-weight: 800;">📅 ${escapeHtml(t('reports.monthlyBreakdown'))}</h2>
                 <span style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(t('reports.viewMonthHint'))}</span>
               </div>
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                ${report.monthlyRows.map((row) => `
-                  <button type="button" class="report-month-btn" data-rep-month="${row.month}">
-                    <div class="report-bar-header">
-                      <span style="font-weight: 800;">${escapeHtml(getMonthName(row.month, locale))}</span>
-                      <span class="mono-num" style="font-size: 0.9rem;">
-                        <span style="color: ${row.isExceeded ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(formatMoney(row.spent, report.currency))}</span>
-                        ${row.hasBudget ? ` / ${escapeHtml(formatMoney(row.budgeted, report.currency))}` : ''}
-                      </span>
+
+              <div class="report-mini-stats">
+                <div class="report-mini-stat">
+                  <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(t('reports.avgMonthly'))}</div>
+                  <div class="mono-num" style="font-size: 1rem; margin-top: 2px;">${escapeHtml(formatMoney(report.annualSummary.avgMonthlySpent, report.currency))}</div>
+                </div>
+                ${report.annualSummary.highestMonth ? `
+                  <div class="report-mini-stat">
+                    <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(t('reports.highestMonth'))}</div>
+                    <div style="font-size: 0.9rem; font-weight: 800; margin-top: 2px;">
+                      ${escapeHtml(getMonthName(report.annualSummary.highestMonth.month, locale))} ·
+                      <span class="mono-num" style="color: var(--danger);">${escapeHtml(formatMoney(report.annualSummary.highestMonth.spent, report.currency))}</span>
                     </div>
-                    ${row.hasBudget ? `
-                      <progress class="budget-progress ${row.isExceeded ? 'exceeded' : ''}" max="100" value="${Math.round(row.progressPct)}"></progress>
-                    ` : ''}
-                  </button>
-                `).join('')}
+                  </div>
+                ` : ''}
+                ${report.annualSummary.lowestMonth ? `
+                  <div class="report-mini-stat">
+                    <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(t('reports.lowestMonth'))}</div>
+                    <div style="font-size: 0.9rem; font-weight: 800; margin-top: 2px;">
+                      ${escapeHtml(getMonthName(report.annualSummary.lowestMonth.month, locale))} ·
+                      <span class="mono-num" style="color: var(--primary);">${escapeHtml(formatMoney(report.annualSummary.lowestMonth.spent, report.currency))}</span>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                ${report.monthlyRows.map((row) => {
+                  const deltaText = formatDeltaBadgeText(row.deltaFromPrevPct);
+                  return `
+                    <button type="button" class="report-month-btn" data-rep-month="${row.month}">
+                      <div class="report-bar-header">
+                        <span style="font-weight: 800;">
+                          ${escapeHtml(getMonthName(row.month, locale))}
+                          <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">(${row.tripsCount})</span>
+                          ${deltaText ? `<span style="font-size: 0.78rem; font-weight: 700; margin-left: 6px; color: ${row.deltaFromPrevPct > 0 ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(deltaText)}</span>` : ''}
+                        </span>
+                        <span class="mono-num" style="font-size: 0.9rem;">
+                          <span style="color: ${row.isExceeded ? 'var(--danger)' : 'var(--primary)'};">${escapeHtml(formatMoney(row.spent, report.currency))}</span>
+                          ${row.hasBudget ? ` / ${escapeHtml(formatMoney(row.budgeted, report.currency))}` : ''}
+                        </span>
+                      </div>
+                      <progress class="budget-progress ${row.isExceeded ? 'exceeded' : ''}" max="100" value="${row.shareOfMaxPct}"></progress>
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
           ` : ''}
@@ -433,6 +693,15 @@ export async function renderReports(container, { navigate } = {}) {
 
   document.getElementById('btn-reports-back')?.addEventListener('click', () => {
     navigate('market');
+  });
+
+  document.getElementById('btn-annual-summary')?.addEventListener('click', () => {
+    openAnnualSummaryModal(report, locale);
+  });
+
+  document.getElementById('btn-back-to-annual')?.addEventListener('click', () => {
+    selectedMonth = 'ALL';
+    renderReports(container, { navigate });
   });
 
   document.getElementById('btn-reports-share')?.addEventListener('click', async () => {

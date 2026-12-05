@@ -234,7 +234,18 @@ export const TRANSLATIONS = {
       shareReport: 'Compartir reporte',
       reportCopied: 'Reporte copiado al portapapeles',
       viewMonthHint: 'Toca un mes para ver su detalle',
-      ofTotal: 'del total'
+      ofTotal: 'del total',
+      annualSummaryBtn: 'Resumen anual',
+      annualSummaryTitle: 'Resumen Anual',
+      avgMonthly: 'Promedio mensual',
+      highestMonth: 'Mes con mayor gasto',
+      lowestMonth: 'Mes con menor gasto',
+      vsPrevMonth: 'vs. mes anterior',
+      backToAnnual: 'Ver resumen anual',
+      copyAnnualBtn: 'Compartir / Copiar resumen',
+      downloadCsvBtn: 'Descargar tabla (.csv)',
+      csvDownloaded: 'Resumen anual descargado (.csv)',
+      csvHeader: 'Mes,Compras,Gastado,Presupuestado,Diferencia,Variacion %'
     }
   },
   en: {
@@ -467,7 +478,18 @@ export const TRANSLATIONS = {
       shareReport: 'Share report',
       reportCopied: 'Report copied to clipboard',
       viewMonthHint: 'Tap a month to view its details',
-      ofTotal: 'of total'
+      ofTotal: 'of total',
+      annualSummaryBtn: 'Annual summary',
+      annualSummaryTitle: 'Annual Summary',
+      avgMonthly: 'Monthly average',
+      highestMonth: 'Highest spend month',
+      lowestMonth: 'Lowest spend month',
+      vsPrevMonth: 'vs. prev month',
+      backToAnnual: 'View full year',
+      copyAnnualBtn: 'Share / Copy summary',
+      downloadCsvBtn: 'Download table (.csv)',
+      csvDownloaded: 'Annual summary downloaded (.csv)',
+      csvHeader: 'Month,Purchases,Spent,Budgeted,Difference,Change %'
     }
   }
 };
