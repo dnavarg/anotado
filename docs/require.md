@@ -30,7 +30,7 @@ Aplicación móvil ligera (PWA), 100% *Offline-First*, diseñada con foco especi
 ### 2.1. Navegación Principal desde el Home Hub (Menú Principal)
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#3949AB', 'lineColor': '#546E7A', 'fontSize': '14px'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#6366F1', 'lineColor': '#7C8DA4', 'edgeLabelBackground': '#F1F5F9', 'tertiaryColor': '#F1F5F9', 'tertiaryTextColor': '#0F172A', 'clusterBkg': '#F8FAFC', 'clusterBorder': '#94A3B8', 'titleColor': '#0F172A', 'fontSize': '14px'}}}%%
 flowchart TD
     classDef terminal     fill:#E8F5E9,stroke:#2E7D32,stroke-width:1.5px,color:#1B5E20,font-weight:bold
     classDef orchestrator fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D47A1,font-weight:bold
@@ -47,8 +47,8 @@ flowchart TD
     ActionReminders -.->|"Vincular Lista"| ActionMarket
     ActionNotes -.->|"Crear Alarma"| ActionReminders
 
-    linkStyle default stroke:#546E7A,stroke-width:1.5px
-    linkStyle 5,6 stroke:#3949AB,stroke-width:1.5px,stroke-dasharray:4 2
+    linkStyle default stroke:#7C8DA4,stroke-width:2px
+    linkStyle 5,6 stroke:#6366F1,stroke-width:2px,stroke-dasharray:4 2
 ```
 
 ---
@@ -56,7 +56,7 @@ flowchart TD
 ### 2.2. Flujo Integrado: Recordatorio de Compras con Presupuesto ➡️ Modo Góndola
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#3949AB', 'lineColor': '#546E7A', 'fontSize': '14px'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#6366F1', 'lineColor': '#7C8DA4', 'edgeLabelBackground': '#F1F5F9', 'tertiaryColor': '#F1F5F9', 'tertiaryTextColor': '#0F172A', 'clusterBkg': '#F8FAFC', 'clusterBorder': '#94A3B8', 'titleColor': '#0F172A', 'fontSize': '14px'}}}%%
 flowchart TD
     classDef terminal fill:#E8F5E9,stroke:#2E7D32,stroke-width:1.5px,color:#1B5E20,font-weight:bold
     classDef step     fill:#E8EAF6,stroke:#3949AB,stroke-width:1.5px,color:#1A237E
@@ -79,7 +79,7 @@ flowchart TD
     InStore --> LiveCalc["Cálculo en vivo vs Presupuesto"]:::step
     LiveCalc --> FinishStore(["Fin de compra / Caja"]):::terminal
 
-    linkStyle default stroke:#546E7A,stroke-width:1.5px
+    linkStyle default stroke:#7C8DA4,stroke-width:2px
 ```
 
 ---
@@ -87,7 +87,7 @@ flowchart TD
 ### 2.3. Diagrama de Relación de Datos (ERD Modular y Desacoplado)
 
 ```mermaid
-%%{init: {'theme': 'base'}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#6366F1', 'lineColor': '#7C8DA4', 'edgeLabelBackground': '#F1F5F9', 'tertiaryTextColor': '#0F172A', 'attributeBackgroundColorOdd': '#F8FAFC', 'attributeBackgroundColorEven': '#FFFFFF'}}}%%
 erDiagram
     SETTINGS {
         string id PK

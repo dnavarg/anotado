@@ -7,7 +7,7 @@ Este documento mapea la estructura de archivos, el flujo entre módulos y las et
 ## 1. Diagrama de Arquitectura
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#3949AB', 'lineColor': '#546E7A', 'fontSize': '14px'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#6366F1', 'lineColor': '#7C8DA4', 'edgeLabelBackground': '#F1F5F9', 'tertiaryColor': '#F1F5F9', 'tertiaryTextColor': '#0F172A', 'clusterBkg': '#F8FAFC', 'clusterBorder': '#94A3B8', 'titleColor': '#0F172A', 'fontSize': '14px'}}}%%
 flowchart TD
     classDef entrypoint   fill:#ECEFF1,stroke:#455A64,stroke-width:1.5px,color:#263238,font-weight:bold
     classDef orchestrator fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D47A1,font-weight:bold
@@ -45,8 +45,8 @@ flowchart TD
     NOTE -.->|"Botón Crear Alarma"| REM
     REM -.->|"Abrir Lista vinculada"| MKT
 
-    linkStyle default stroke:#546E7A,stroke-width:1.5px
-    linkStyle 9,10 stroke:#3949AB,stroke-width:1.5px,stroke-dasharray:4 2
+    linkStyle default stroke:#7C8DA4,stroke-width:2px
+    linkStyle 9,10 stroke:#6366F1,stroke-width:2px,stroke-dasharray:4 2
 ```
 
 ---

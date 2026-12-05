@@ -108,13 +108,6 @@ export async function renderHome(container, { navigate }) {
           <span style="font-size: 1.3rem; opacity: 0.5;" aria-hidden="true">➔</span>
         </button>
       </div>
-
-      <div class="card" style="margin-top: 20px; display: flex; align-items: center; gap: 12px;">
-        <span style="font-size: 1.4rem;" aria-hidden="true">✓</span>
-        <span style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;">
-          ${escapeHtml(t('home.adultHint'))}
-        </span>
-      </div>
     </section>
   `;
 

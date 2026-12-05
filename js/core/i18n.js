@@ -41,8 +41,7 @@ export const TRANSLATIONS = {
       noReminders: 'No hay recordatorios pendientes',
       notesTitle: 'Notas y Apuntes',
       notesDesc: 'Textos rápidos, recetas o tareas',
-      savedNotes: 'notas guardadas',
-      adultHint: 'Modo Fácil: letras grandes, cálculo automático y uso sin internet.'
+      savedNotes: 'notas guardadas'
     },
     settings: {
       title: 'Configuración',
@@ -242,8 +241,7 @@ export const TRANSLATIONS = {
       noReminders: 'No upcoming reminders',
       notesTitle: 'Notes & Memos',
       notesDesc: 'Quick notes, recipes or checklists',
-      savedNotes: 'saved notes',
-      adultHint: 'Easy Mode: clear text, automatic math, and full offline support.'
+      savedNotes: 'saved notes'
     },
     settings: {
       title: 'Settings',
