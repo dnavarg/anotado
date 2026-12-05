@@ -354,10 +354,27 @@ async function decompressDeflateRaw(bytes) {
 }
 
 /**
- * Codifica una lista y sus productos usando índices numéricos + compresión deflate-raw (prefijo z_).
+ * Construye el objeto JSON estándar para exportar una o varias listas.
  */
-export async function encodeListToShareLink(list, items) {
-  const compact = {
+export function buildListsBundleExportPayload(entries) {
+  const listEntries = (entries || []).filter((e) => e && e.list);
+  if (listEntries.length === 1) {
+    return buildListExportPayload(listEntries[0].list, listEntries[0].items || []);
+  }
+  return {
+    app: 'Anotado',
+    type: 'shopping_lists_bundle',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    lists: listEntries.map((e) => {
+      const single = buildListExportPayload(e.list, e.items || []);
+      return { list: single.list, items: single.items };
+    })
+  };
+}
+
+function encodeCompactEntry(list, items) {
+  return {
     v: 2,
     t: String(list.title || t('market.title')),
     c: CURRENCIES[list.currency] ? list.currency : getDefaultCurrency(),
@@ -371,7 +388,13 @@ export async function encodeListToShareLink(list, items) {
       it.inCart ? 1 : 0
     ])
   };
+}
 
+/**
+ * Codifica una lista y sus productos usando índices numéricos + compresión deflate-raw (prefijo z_).
+ */
+export async function encodeListToShareLink(list, items) {
+  const compact = encodeCompactEntry(list, items);
   const rawBytes = new TextEncoder().encode(JSON.stringify(compact));
   if (typeof CompressionStream !== 'undefined') {
     try {
@@ -379,6 +402,30 @@ export async function encodeListToShareLink(list, items) {
       return `z_${bytesToBase64Url(compressed)}`;
     } catch {
       // Fallback sin compresión si el navegador falla
+    }
+  }
+  return `p_${bytesToBase64Url(rawBytes)}`;
+}
+
+/**
+ * Codifica 1 o varias listas en un enlace compartible (#import/z_...).
+ */
+export async function encodeListsToShareLink(entries) {
+  const listEntries = (entries || []).filter((e) => e && e.list);
+  if (listEntries.length === 1) {
+    return encodeListToShareLink(listEntries[0].list, listEntries[0].items || []);
+  }
+  const bundle = {
+    v: 3,
+    l: listEntries.map((e) => encodeCompactEntry(e.list, e.items || []))
+  };
+  const rawBytes = new TextEncoder().encode(JSON.stringify(bundle));
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      const compressed = await compressDeflateRaw(rawBytes);
+      return `z_${bytesToBase64Url(compressed)}`;
+    } catch {
+      // Fallback sin compresión
     }
   }
   return `p_${bytesToBase64Url(rawBytes)}`;
@@ -450,14 +497,35 @@ export function parseListImportPayload(data) {
 }
 
 /**
- * Decodifica una URL completa, hash #import/..., token comprimido (z_), plano (p_/v1) o JSON directo.
+ * Normaliza 1 o varias listas desde un JSON o paquete decodificado.
+ * @returns {Array<{ list: object, items: Array<object> }>}
  */
-export async function decodeSharePayload(rawInput) {
+export function parseListsImportPayload(data) {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Invalid payload');
+  }
+  if (data.type === 'shopping_lists_bundle' && Array.isArray(data.lists) && data.lists.length > 0) {
+    return data.lists.map((entry) => parseListImportPayload({
+      type: 'shopping_list',
+      list: entry?.list,
+      items: entry?.items
+    }));
+  }
+  if (data.v === 3 && Array.isArray(data.l) && data.l.length > 0) {
+    return data.l.map((entry) => parseListImportPayload(entry));
+  }
+  return [parseListImportPayload(data)];
+}
+
+/**
+ * Decodifica una URL, hash o JSON en un arreglo de listas normalizadas.
+ */
+export async function decodeSharePayloads(rawInput) {
   const raw = String(rawInput || '').trim();
   if (!raw) throw new Error('Empty input');
 
   if (raw.startsWith('{')) {
-    return parseListImportPayload(JSON.parse(raw));
+    return parseListsImportPayload(JSON.parse(raw));
   }
 
   let token = raw;
@@ -478,7 +546,15 @@ export async function decodeSharePayload(rawInput) {
   }
 
   const jsonStr = new TextDecoder().decode(jsonBytes);
-  return parseListImportPayload(JSON.parse(jsonStr));
+  return parseListsImportPayload(JSON.parse(jsonStr));
+}
+
+/**
+ * Decodifica una URL completa, hash #import/..., token comprimido (z_), plano (p_/v1) o JSON directo (lista única).
+ */
+export async function decodeSharePayload(rawInput) {
+  const entries = await decodeSharePayloads(rawInput);
+  return entries[0];
 }
 
 /**
@@ -513,6 +589,17 @@ export async function importShoppingList(parsed) {
   }
 
   return newList;
+}
+
+/**
+ * Guarda múltiples listas importadas agregándolas sin borrar las existentes.
+ */
+export async function importShoppingLists(parsedEntries) {
+  const created = [];
+  for (const entry of (parsedEntries || [])) {
+    created.push(await importShoppingList(entry));
+  }
+  return created;
 }
 
 function openListModal(existingList, onSaved) {
@@ -751,116 +838,231 @@ async function deleteShoppingList(listId) {
   await deleteRecord('shopping_lists', listId);
 }
 
-async function openExportListModal(list, items) {
-  const token = await encodeListToShareLink(list, items);
-  const shareUrl = `${window.location.origin}${window.location.pathname}#import/${token}`;
-  const qrSvg = generateQrSvg(shareUrl, t('market.exportQrAria'));
+function openTransferListsModal(lists, productsByList, onImported) {
+  const defaultId = (lists.find((l) => !l.isArchived) || lists[0])?.id || null;
+  let activeTab = lists.length > 0 ? 'export' : 'import';
+  let currentShareUrl = '';
+  let selectedIds = new Set(defaultId ? [defaultId] : []);
 
   const html = `
-    <div style="display: flex; flex-direction: column; gap: 12px;">
-      ${qrSvg ? `
-        <div class="card" style="background-color: var(--surface-subtle); text-align: center;">
-          <div style="font-weight: 800; font-size: 0.95rem; margin-bottom: 10px;">
-            📷 ${escapeHtml(t('market.exportQrTitle'))}
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="transfer-tabs" role="tablist">
+        <button type="button" id="tab-transfer-export" class="btn btn-sm ${activeTab === 'export' ? 'btn-primary' : 'btn-ghost'}" role="tab" aria-selected="${activeTab === 'export' ? 'true' : 'false'}">
+          📤 ${escapeHtml(t('market.transferTabExport'))}
+        </button>
+        <button type="button" id="tab-transfer-import" class="btn btn-sm ${activeTab === 'import' ? 'btn-primary' : 'btn-ghost'}" role="tab" aria-selected="${activeTab === 'import' ? 'true' : 'false'}">
+          📥 ${escapeHtml(t('market.transferTabImport'))}
+        </button>
+      </div>
+
+      <div id="panel-transfer-export" class="${activeTab === 'export' ? '' : 'hidden'}" style="display: flex; flex-direction: column; gap: 12px;">
+        ${lists.length === 0 ? `
+          <div class="card" style="background-color: var(--surface-subtle); text-align: center; color: var(--text-muted); font-weight: 600;">
+            ${escapeHtml(t('market.noListsToExport'))}
           </div>
-          ${qrSvg}
-          <p style="margin: 10px 0 0; font-size: 0.85rem; color: var(--text-muted);">
-            ${escapeHtml(t('market.exportQrHint'))}
-          </p>
-        </div>
-      ` : ''}
+        ` : `
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+              <span style="font-size: 0.9rem; font-weight: 800;">${escapeHtml(t('market.selectListsExport'))}</span>
+              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 700; cursor: pointer;">
+                <input id="transfer-select-all" type="checkbox" ${selectedIds.size === lists.length ? 'checked' : ''} style="width: 18px; height: 18px; accent-color: var(--primary);" />
+                ${escapeHtml(t('market.selectAllLists'))}
+              </label>
+            </div>
+            <div class="transfer-list-picker">
+              ${lists.map((l) => `
+                <label class="switch-row" style="padding: 8px 10px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border);">
+                  <span style="font-weight: 700; font-size: 0.9rem;">${l.isArchived ? '📦' : '🛒'} ${escapeHtml(l.title)} <span style="color: var(--text-muted); font-weight: 600;">(${(productsByList.get(l.id) || []).length})</span></span>
+                  <input type="checkbox" data-export-check="${escapeHtml(l.id)}" ${selectedIds.has(l.id) ? 'checked' : ''} />
+                </label>
+              `).join('')}
+            </div>
+          </div>
 
-      <div class="card" style="background-color: var(--surface-subtle);">
-        <button type="button" id="btn-export-share-link" class="btn btn-primary" style="width: 100%;">
-          🔗 ${escapeHtml(t('market.exportLinkBtn'))}
-        </button>
-        <p style="margin: 8px 0 0; font-size: 0.85rem; color: var(--text-muted);">
-          ${escapeHtml(t('market.exportLinkHint'))}
-        </p>
+          <div id="transfer-export-preview" class="card" style="background-color: var(--surface-subtle); text-align: center;"></div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <button type="button" id="btn-export-share-link" class="btn btn-primary" style="width: 100%;">
+              🔗 ${escapeHtml(t('market.exportLinkBtn'))}
+            </button>
+            <button type="button" id="btn-export-download-file" class="btn btn-ghost" style="width: 100%;">
+              📄 ${escapeHtml(t('market.exportFileBtn'))}
+            </button>
+          </div>
+        `}
       </div>
 
-      <div class="card" style="background-color: var(--surface-subtle);">
-        <button type="button" id="btn-export-download-file" class="btn btn-ghost" style="width: 100%;">
-          📄 ${escapeHtml(t('market.exportFileBtn'))}
-        </button>
-        <p style="margin: 8px 0 0; font-size: 0.85rem; color: var(--text-muted);">
-          ${escapeHtml(t('market.exportFileHint'))}
-        </p>
+      <div id="panel-transfer-import" class="${activeTab === 'import' ? '' : 'hidden'}" style="display: flex; flex-direction: column; gap: 14px;">
+        <form id="import-link-form">
+          <div class="field" style="margin-bottom: 10px;">
+            <label for="import-link-input">${escapeHtml(t('market.importLinkLabel'))}</label>
+            <input id="import-link-input" class="input" type="text"
+              placeholder="${escapeHtml(t('market.importLinkPlaceholder'))}" />
+          </div>
+          <button type="submit" id="btn-import-from-link" class="btn btn-primary" style="width: 100%;">
+            🔗 ${escapeHtml(t('market.importLinkBtn'))}
+          </button>
+        </form>
+
+        <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+          <div class="field" style="margin-bottom: 10px;">
+            <label>${escapeHtml(t('market.importFileLabel'))}</label>
+          </div>
+          <button type="button" id="btn-import-from-file" class="btn btn-ghost" style="width: 100%;">
+            📄 ${escapeHtml(t('market.importFileBtn'))}
+          </button>
+          <input id="import-list-file" type="file" accept=".json,application/json" class="hidden" />
+        </div>
       </div>
     </div>
   `;
 
-  openModal(`${t('market.exportModalTitle')}: ${list.title}`, html);
+  openModal(t('market.transferModalTitle'), html);
 
-  document.getElementById('btn-export-share-link').addEventListener('click', async () => {
-    const done = await shareOrCopy({
-      title: list.title,
-      text: list.title,
-      url: shareUrl,
-      successToast: t('market.linkCopiedToast'),
-      fallbackTitle: t('market.exportLinkBtn')
+  const tabExport = document.getElementById('tab-transfer-export');
+  const tabImport = document.getElementById('tab-transfer-import');
+  const panelExport = document.getElementById('panel-transfer-export');
+  const panelImport = document.getElementById('panel-transfer-import');
+
+  const setTab = (tab) => {
+    activeTab = tab;
+    const isExp = tab === 'export';
+    tabExport.className = `btn btn-sm ${isExp ? 'btn-primary' : 'btn-ghost'}`;
+    tabImport.className = `btn btn-sm ${!isExp ? 'btn-primary' : 'btn-ghost'}`;
+    tabExport.setAttribute('aria-selected', isExp ? 'true' : 'false');
+    tabImport.setAttribute('aria-selected', !isExp ? 'true' : 'false');
+    panelExport.classList.toggle('hidden', !isExp);
+    panelImport.classList.toggle('hidden', isExp);
+  };
+
+  tabExport.addEventListener('click', () => setTab('export'));
+  tabImport.addEventListener('click', () => setTab('import'));
+
+  const getSelectedEntries = () =>
+    lists
+      .filter((l) => selectedIds.has(l.id))
+      .map((l) => ({ list: l, items: productsByList.get(l.id) || [] }));
+
+  let previewSeq = 0;
+  const refreshExportPreview = async () => {
+    const previewBox = document.getElementById('transfer-export-preview');
+    const shareBtn = document.getElementById('btn-export-share-link');
+    const fileBtn = document.getElementById('btn-export-download-file');
+    if (!previewBox) return;
+
+    const entries = getSelectedEntries();
+    if (entries.length === 0) {
+      currentShareUrl = '';
+      previewBox.innerHTML = `<span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('market.noListsSelected'))}</span>`;
+      if (shareBtn) shareBtn.disabled = true;
+      if (fileBtn) fileBtn.disabled = true;
+      return;
+    }
+
+    if (shareBtn) shareBtn.disabled = false;
+    if (fileBtn) fileBtn.disabled = false;
+
+    const seq = ++previewSeq;
+    const token = await encodeListsToShareLink(entries);
+    if (seq !== previewSeq) return;
+    currentShareUrl = `${window.location.origin}${window.location.pathname}#import/${token}`;
+    const qrSvg = generateQrSvg(currentShareUrl, t('market.exportQrAria'));
+
+    if (qrSvg) {
+      previewBox.innerHTML = `
+        <div style="font-weight: 800; font-size: 0.9rem; margin-bottom: 10px;">
+          📷 ${escapeHtml(t('market.exportQrTitle'))}
+        </div>
+        ${qrSvg}
+        <p style="margin: 10px 0 0; font-size: 0.82rem; color: var(--text-muted);">
+          ${escapeHtml(t('market.exportQrHint'))}
+        </p>
+      `;
+    } else {
+      previewBox.innerHTML = `<span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('market.qrTooLargeHint'))}</span>`;
+    }
+  };
+
+  if (lists.length > 0) {
+    const selectAllChk = document.getElementById('transfer-select-all');
+    const itemChks = [...document.querySelectorAll('[data-export-check]')];
+
+    selectAllChk?.addEventListener('change', () => {
+      selectedIds = new Set(selectAllChk.checked ? lists.map((l) => l.id) : []);
+      for (const chk of itemChks) chk.checked = selectAllChk.checked;
+      refreshExportPreview();
     });
-    if (done) closeModal();
-  });
 
-  document.getElementById('btn-export-download-file').addEventListener('click', () => {
-    const payload = buildListExportPayload(list, items);
-    const slug = String(list.title || 'lista')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/gi, '-')
-      .replace(/^-|-$/g, '') || 'lista';
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${slug}.anotado.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    showToast(t('market.fileExportedToast'));
+    for (const chk of itemChks) {
+      chk.addEventListener('change', () => {
+        const id = chk.getAttribute('data-export-check');
+        if (chk.checked) selectedIds.add(id);
+        else selectedIds.delete(id);
+        if (selectAllChk) selectAllChk.checked = selectedIds.size === lists.length;
+        refreshExportPreview();
+      });
+    }
+
+    document.getElementById('btn-export-share-link')?.addEventListener('click', async () => {
+      const entries = getSelectedEntries();
+      if (entries.length === 0 || !currentShareUrl) return;
+      const titleText = entries.length === 1 ? entries[0].list.title : `${entries.length} ${t('market.listsCount')}`;
+      const done = await shareOrCopy({
+        title: titleText,
+        text: titleText,
+        url: currentShareUrl,
+        successToast: t('market.linkCopiedToast'),
+        fallbackTitle: t('market.exportLinkBtn')
+      });
+      if (done) closeModal();
+    });
+
+    document.getElementById('btn-export-download-file')?.addEventListener('click', () => {
+      const entries = getSelectedEntries();
+      if (entries.length === 0) return;
+      const payload = buildListsBundleExportPayload(entries);
+      let fileName;
+      if (entries.length === 1) {
+        const slug = String(entries[0].list.title || 'lista')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/gi, '-')
+          .replace(/^-|-$/g, '') || 'lista';
+        fileName = `${slug}.anotado.json`;
+      } else {
+        fileName = `anotado-listas-${toLocalDateInputValue()}.anotado.json`;
+      }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast(t('market.fileExportedToast'));
+      closeModal();
+    });
+
+    refreshExportPreview();
+  }
+
+  const finishImport = (created) => {
     closeModal();
-  });
-}
-
-function openImportListModal(onImported) {
-  const html = `
-    <div style="display: flex; flex-direction: column; gap: 16px;">
-      <form id="import-link-form">
-        <div class="field" style="margin-bottom: 10px;">
-          <label for="import-link-input">${escapeHtml(t('market.importLinkLabel'))}</label>
-          <input id="import-link-input" class="input" type="text"
-            placeholder="${escapeHtml(t('market.importLinkPlaceholder'))}" />
-        </div>
-        <button type="submit" id="btn-import-from-link" class="btn btn-primary" style="width: 100%;">
-          🔗 ${escapeHtml(t('market.importLinkBtn'))}
-        </button>
-      </form>
-
-      <div style="border-top: 1px solid var(--border); padding-top: 14px;">
-        <div class="field" style="margin-bottom: 10px;">
-          <label>${escapeHtml(t('market.importFileLabel'))}</label>
-        </div>
-        <button type="button" id="btn-import-from-file" class="btn btn-ghost" style="width: 100%;">
-          📄 ${escapeHtml(t('market.importFileBtn'))}
-        </button>
-        <input id="import-list-file" type="file" accept=".json,application/json" class="hidden" />
-      </div>
-    </div>
-  `;
-
-  openModal(t('market.importModalTitle'), html);
+    showToast(created.length === 1
+      ? t('market.importSuccessToast')
+      : `${created.length} ${t('market.importMultiSuccessToast')}`);
+    onImported(created);
+  };
 
   document.getElementById('import-link-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = document.getElementById('import-link-input').value.trim();
     if (!val) return;
     try {
-      const parsed = await decodeSharePayload(val);
-      const created = await importShoppingList(parsed);
-      closeModal();
-      showToast(t('market.importSuccessToast'));
-      onImported(created);
+      const parsedEntries = await decodeSharePayloads(val);
+      const created = await importShoppingLists(parsedEntries);
+      finishImport(created);
     } catch {
       showToast(t('market.importErrorToast'));
     }
@@ -872,11 +1074,9 @@ function openImportListModal(onImported) {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const parsed = parseListImportPayload(JSON.parse(await file.text()));
-      const created = await importShoppingList(parsed);
-      closeModal();
-      showToast(t('market.importSuccessToast'));
-      onImported(created);
+      const parsedEntries = parseListsImportPayload(JSON.parse(await file.text()));
+      const created = await importShoppingLists(parsedEntries);
+      finishImport(created);
     } catch {
       showToast(t('market.importErrorToast'));
     } finally {
@@ -920,8 +1120,8 @@ async function renderListsManager(container, stickyBar, { navigate }) {
           <button type="button" id="btn-mgr-new-list" class="btn btn-primary">
             + ${escapeHtml(t('market.newList'))}
           </button>
-          <button type="button" id="btn-mgr-import-list" class="btn btn-ghost">
-            📥 ${escapeHtml(t('market.importBtn'))}
+          <button type="button" id="btn-mgr-transfer" class="btn btn-ghost">
+            ⇄ ${escapeHtml(t('market.transferBtn'))}
           </button>
           <button type="button" id="btn-mgr-reports" class="btn btn-ghost">
             📊 ${escapeHtml(t('market.reportsBtn'))}
@@ -977,9 +1177,6 @@ async function renderListsManager(container, stickyBar, { navigate }) {
                     ${escapeHtml(t('market.openList'))} ➔
                   </button>
                   <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" class="btn btn-sm btn-ghost" data-export-market-list="${escapeHtml(list.id)}">
-                      📤 ${escapeHtml(t('market.exportBtn'))}
-                    </button>
                     <button type="button" class="btn btn-sm btn-ghost" data-edit-market-list="${escapeHtml(list.id)}">
                       ✏️ ${escapeHtml(t('app.edit'))}
                     </button>
@@ -1002,9 +1199,13 @@ async function renderListsManager(container, stickyBar, { navigate }) {
     });
   });
 
-  document.getElementById('btn-mgr-import-list').addEventListener('click', () => {
-    openImportListModal((created) => {
-      navigate('market', { listId: created.id });
+  document.getElementById('btn-mgr-transfer').addEventListener('click', () => {
+    openTransferListsModal(sorted, productsByList, (created) => {
+      if (created.length === 1) {
+        navigate('market', { listId: created[0].id });
+      } else {
+        renderListsManager(container, stickyBar, { navigate });
+      }
     });
   });
 
@@ -1015,14 +1216,6 @@ async function renderListsManager(container, stickyBar, { navigate }) {
   container.querySelectorAll('[data-open-market-list]').forEach((btn) => {
     btn.addEventListener('click', () => {
       navigate('market', { listId: btn.getAttribute('data-open-market-list') });
-    });
-  });
-
-  container.querySelectorAll('[data-export-market-list]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-export-market-list');
-      const list = lists.find((l) => l.id === id);
-      if (list) openExportListModal(list, productsByList.get(list.id) || []);
     });
   });
 

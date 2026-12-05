@@ -11,7 +11,7 @@ import { closeModal, confirmModal, escapeHtml, initFormValidationSync, openModal
 import { renderHome } from './modules/home.js';
 import { checkDueReminders, renderReminders } from './modules/reminders.js';
 import { renderNotes } from './modules/notes.js';
-import { decodeSharePayload, importShoppingList, renderMarket } from './modules/market.js';
+import { decodeSharePayloads, importShoppingLists, renderMarket } from './modules/market.js';
 import { renderReports } from './modules/reports.js';
 
 let currentRoute = 'home';
@@ -97,6 +97,9 @@ function openSettingsModal() {
 
     <div class="field">
       <label>${escapeHtml(t('settings.backupLabel'))}</label>
+      <p style="margin: 0 0 8px; font-size: 0.82rem; color: var(--text-muted);">
+        ${escapeHtml(t('settings.backupHint'))}
+      </p>
       <div class="grid-2">
         <button type="button" id="btn-export-backup" class="btn btn-sm btn-ghost">
           📤 ${escapeHtml(t('settings.exportBackup'))}
@@ -206,6 +209,52 @@ function openSettingsModal() {
     showToast(t('settings.backupExported'));
   });
 
+  const openBackupImportModeModal = (parsed) => {
+    const listsCount = Array.isArray(parsed.stores.shopping_lists) ? parsed.stores.shopping_lists.length : 0;
+    const remCount = Array.isArray(parsed.stores.reminders) ? parsed.stores.reminders.length : 0;
+    const notesCount = Array.isArray(parsed.stores.notes) ? parsed.stores.notes.length : 0;
+
+    const modalHtml = `
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <p style="margin: 0; color: var(--text-muted); font-size: 0.95rem;">
+          ${escapeHtml(t('settings.importModeDesc'))}
+        </p>
+        <div class="card" style="background-color: var(--surface-subtle); font-size: 0.85rem; font-weight: 700;">
+          🛒 ${listsCount} · ⏰ ${remCount} · 📝 ${notesCount}
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+          <button type="button" id="btn-backup-merge" class="btn btn-primary" style="width: 100%;">
+            ➕ ${escapeHtml(t('settings.importModeMerge'))}
+          </button>
+          <button type="button" id="btn-backup-replace" class="btn btn-danger" style="width: 100%;">
+            🔄 ${escapeHtml(t('settings.importModeReplace'))}
+          </button>
+          <button type="button" id="btn-backup-keep" class="btn btn-ghost" style="width: 100%;">
+            🛡️ ${escapeHtml(t('settings.importModeKeep'))}
+          </button>
+        </div>
+      </div>
+    `;
+
+    openModal(t('settings.importModeTitle'), modalHtml);
+
+    const runImport = async (mode, toastKey) => {
+      try {
+        await importAllData(parsed, { mode });
+        showToast(t(toastKey));
+        closeModal();
+        await loadSettings();
+        await renderApp();
+      } catch {
+        showToast(t('settings.backupError'));
+      }
+    };
+
+    document.getElementById('btn-backup-merge').addEventListener('click', () => runImport('merge', 'settings.backupMerged'));
+    document.getElementById('btn-backup-replace').addEventListener('click', () => runImport('replace', 'settings.backupImported'));
+    document.getElementById('btn-backup-keep').addEventListener('click', () => closeModal());
+  };
+
   const importInput = document.getElementById('input-import-file');
   document.getElementById('btn-import-backup').addEventListener('click', () => importInput.click());
   importInput.addEventListener('change', async (e) => {
@@ -216,19 +265,7 @@ function openSettingsModal() {
       if (!parsed || typeof parsed !== 'object' || !parsed.stores) {
         throw new Error('Invalid backup');
       }
-      const confirmed = await confirmModal({
-        title: t('settings.importConfirmTitle'),
-        message: t('settings.importConfirmMsg'),
-        confirmLabel: t('settings.importBackup'),
-        cancelLabel: t('app.cancel'),
-        danger: true
-      });
-      if (!confirmed) return;
-      await importAllData(parsed);
-      showToast(t('settings.backupImported'));
-      closeModal();
-      await loadSettings();
-      await renderApp();
+      openBackupImportModeModal(parsed);
     } catch {
       showToast(t('settings.backupError'));
     } finally {
@@ -331,7 +368,7 @@ async function renderTopbar() {
       <button type="button" id="top-theme-btn" class="btn-icon" aria-label="${escapeHtml(t('settings.themeLabel'))}">
         ${isDarkActive() ? '☀️' : '🌙'}
       </button>
-      <button type="button" id="top-settings-btn" class="btn-icon" aria-label="${escapeHtml(t('app.settings'))}">
+      <button type="button" id="top-settings-btn" class="btn-icon mobile-only" aria-label="${escapeHtml(t('app.settings'))}">
         ⚙️
       </button>
     </div>
@@ -452,18 +489,22 @@ async function handleImportToken(token) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
   try {
-    const parsed = await decodeSharePayload(token);
+    const entries = await decodeSharePayloads(token);
+    const isSingle = entries.length === 1;
+    const summaryLabel = isSingle
+      ? `"${entries[0].list.title}" (${entries[0].items.length} ${t('home.itemsOnList')})`
+      : `${entries.length} ${t('market.listsCount')} (${entries.map((e) => e.list.title).join(', ')})`;
     const confirmed = await confirmModal({
       title: t('market.importConfirmTitle'),
-      message: `${t('market.importConfirmMsg')} "${parsed.list.title}" (${parsed.items.length} ${t('home.itemsOnList')})`,
+      message: `${isSingle ? t('market.importConfirmMsg') : t('market.importConfirmMultiMsg')} ${summaryLabel}`,
       confirmLabel: t('market.importBtn'),
       cancelLabel: t('app.cancel'),
       danger: false
     });
     if (confirmed) {
-      const created = await importShoppingList(parsed);
-      showToast(t('market.importSuccessToast'));
-      await navigate('market', { listId: created.id });
+      const created = await importShoppingLists(entries);
+      showToast(isSingle ? t('market.importSuccessToast') : `${created.length} ${t('market.importMultiSuccessToast')}`);
+      await navigate('market', created.length === 1 ? { listId: created[0].id } : {});
       return;
     }
   } catch {

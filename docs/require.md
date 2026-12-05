@@ -39,7 +39,7 @@ flowchart TD
 
     AppOpen(["Abrir App en el Celular"]):::terminal --> Home["🏠 MENÚ PRINCIPAL (Home Hub)"]:::orchestrator
 
-    Home -->|"navega"| ActionMarket["🛒 Lista de Compras y Súper"]:::module
+    Home -->|"navega"| ActionMarket["🛒 Ir de compras"]:::module
     Home -->|"navega"| ActionReminders["⏰ Recordatorios y Alarmas"]:::module
     Home -->|"navega"| ActionNotes["📝 Notas Rápidas y Apuntes"]:::module
     Home -->|"abre modal"| ActionSettings["⚙️ Configuración (Tema, Moneda, Idioma)"]:::core
@@ -73,7 +73,7 @@ flowchart TD
     DraftList --> SaveLinked["Guardar Recordatorio Enlazado"]:::step
 
     SaveLinked --> SundayTrigger{"Domingo 10:00 (Alarma)"}:::decision
-    SundayTrigger --> OpenDirect["Abre Lista en Modo Góndola"]:::step
+    SundayTrigger --> OpenDirect["Abre Lista en Modo Compras"]:::step
 
     OpenDirect --> InStore["Cargar precios y cantidades"]:::step
     InStore --> LiveCalc["Cálculo en vivo vs Presupuesto"]:::step
@@ -169,10 +169,10 @@ erDiagram
 ### 🔹 MÓDULO 1: Menú Principal (Home Hub) & Experiencia Adulta
 * **Pantalla de Inicio Despejada (Dashboard):**
   * Tres accesos principales en tarjetas de gran tamaño con colores diferenciados:
-    * 🟢 **Ir al Supermercado / Compras:** Con badge si hay una compra en curso o pendiente.
+    * 🟢 **Ir de compras:** Con badge si hay una compra en curso o pendiente.
     * 🔵 **Mis Recordatorios:** Con vista previa de la próxima alarma programada.
     * 🟡 **Mis Notas y Apuntes:** Con contador de notas rápidas.
-  * Botón accesible en esquina superior para **Configuración** (Temas, Moneda, Idioma).
+  * Botón accesible para **Configuración** (Temas, Moneda, Idioma): arriba a la derecha en smartphones (`< 768px`) y en el sidebar izquierdo en tablet/escritorio (`>= 768px`).
 * **Parámetros de Accesibilidad para Adultos:**
   * Tamaños mínimos de tipografía: Títulos 20-24px, Botones 16-18px, Textos secundarios 14px.
   * Espaciado amplio entre botones para evitar toques accidentales (*fat-finger friendly*).
@@ -202,8 +202,8 @@ erDiagram
 
 ---
 
-### 🔹 MÓDULO 4: Supermercado & Calculadora Inteligente en Góndola
-* **Cálculo de Precios en Vivo:**
+### 🔹 MÓDULO 4: Compras, Calculadora en Vivo y Reportes (`market.js` + `reports.js`)
+* **Cálculo de Precios en Vivo (Modo Compras):**
   * Ingreso ágil de precio unitario $\times$ cantidad = subtotal automático.
   * Checkbox grande para marcar productos ya cargados al carro.
   * **Barra de Totales Flotante:**
@@ -212,25 +212,37 @@ erDiagram
     * *Estado del Presupuesto:*
       * Si está dentro del presupuesto: Indicador verde (ej. *"Tienes $ 8.500 disponibles"*).
       * Si supera el límite: Alerta en rojo con texto claro (ej. *"Atención: Has superado el presupuesto por $ 3.200"*).
-* **Cierre de Compra y Transferencia entre Dispositivos:**
-  * Al terminar, permite archivar la lista y guardar los precios unitarios en el catálogo histórico.
-  * Desde **"Mis Listas de Compras"**, cada lista se puede **Escanear por QR offline**, **Enviar por enlace comprimido (`deflate-raw`, `#import/z_...`)** o **Exportar como archivo (`.anotado.json`)**, e **Importar** en cualquier otro dispositivo sin servidor.
+* **Cierre de Compra, Reportes y Transferencia entre Dispositivos:**
+  * Al finalizar, registra la **fecha de compra**, congela el resumen (`completedSummary`) y guarda los precios unitarios en `price_history`.
+  * En **Reportes (`reports.js`)** compara **gastado vs. presupuestado** por año y por mes, muestra el **Resumen Anual** (promedio, mes mayor/menor, variación mes a mes, exportación en texto o `.csv`) y desglosa lo comprado por categoría.
+  * Desde **"Mis Listas de Compras"**, permite compartir/exportar e importar listas entre dispositivos sin servidor (QR offline, enlace comprimido `deflate-raw` `#import/z_...` o archivo `.anotado.json`).
 
 ---
 
 ## 4. Matriz de Entrega y Depuración Modular (Testing Gates)
 
 1. **Gate 0 (Core & Temas):**
-   - [ ] Switch entre tema Claro, Oscuro y Sistema cambia los colores instantáneamente.
-   - [ ] Persistencia de idioma y moneda en IndexedDB.
+   - [x] Switch entre tema Claro, Oscuro y Sistema cambia los colores instantáneamente.
+   - [x] Persistencia de idioma y moneda en IndexedDB.
 2. **Gate 1 (Home Hub & Navegación):**
-   - [ ] Navegación fluida desde el Menú Principal a cada una de las 3 áreas.
-   - [ ] Botones accesibles probados en pantallas táctiles pequeñas y grandes.
+   - [x] Navegación fluida desde el Menú Principal a cada una de las 3 áreas.
+   - [x] Botones accesibles probados en pantallas táctiles pequeñas y grandes.
 3. **Gate 2 (Recordatorios & Enlace):**
-   - [ ] Crear recordatorio común (ej. Médico) y verificar disparo de alerta.
-   - [ ] Crear recordatorio de Supermercado con presupuesto y comprobar que crea y enlaza la lista de compras.
-4. **Gate 3 (Supermercado & Calculadora en Góndola):**
-   - [ ] Cálculos en vivo de subtotales, totales y comparativa contra el presupuesto asignado.
-   - [ ] Marcar ítems en el carro y verificar actualización del acumulado.
+   - [x] Crear recordatorio común (ej. Médico) y verificar disparo de alerta.
+   - [x] Crear recordatorio de Compras con presupuesto y comprobar que crea y enlaza la lista de compras.
+4. **Gate 3 (Compras & Calculadora en Vivo):**
+   - [x] Cálculos en vivo de subtotales, totales y comparativa contra el presupuesto asignado.
+   - [x] Marcar ítems en el carro y verificar actualización del acumulado.
 5. **Gate 4 (Notas Rápidas):**
-   - [ ] CRUD de notas independientes y opción de vincular a recordatorio.
+   - [x] CRUD de notas independientes y opción de vincular a recordatorio.
+6. **Gate 5 (Reportes Anuales, Mensuales y por Categoría):**
+   - [x] Registro de fecha de compra, comparativo mes a mes, resumen anual (texto/CSV) y desglose por categoría.
+
+---
+
+## 5. Iteración UX, QR y Gestión de Datos (Implementado)
+
+1. [x] **Paso 1 — Botón de Configuración único por viewport (`js/app.js`):** `.mobile-only` en `#top-settings-btn` (solo smartphones `< 768px`; en tablet/escritorio queda únicamente `#side-settings-btn`).
+2. [x] **Paso 2 — Reparación definitiva del Código QR (`js/core/qr.js` + `.github/workflows/ci.yml`):** corregido el solapamiento de patrones de alineamiento en versiones `>= 7`, implementadas las 8 máscaras ISO/IEC 18004 con selección por menor penalización y validada la decodificación real con `jsQR` en CI.
+3. [x] **Paso 3 — Importación de respaldo completo con 3 opciones (`js/app.js` + `js/core/db.js`):** **Mantener lo actual y agregar lo nuevo (`merge`)**, **Mantener solo lo nuevo (`replace`)** y **Mantener lo actual (cancelar)**.
+4. [x] **Paso 4 — Centralizar Importar / Exportar en "Ir de compras" (`js/modules/market.js` + `js/core/i18n.js`):** botón único **`⇄ Importar / Exportar`** para 1 o varias listas; Configuración queda exclusiva para el respaldo integral de toda la app.

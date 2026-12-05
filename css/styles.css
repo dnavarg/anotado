@@ -1187,3 +1187,18 @@ dialog.modal-dialog[open]:where(:not([data-closing])) {
   background-color: var(--surface-subtle);
   border: 1px solid var(--border);
 }
+
+/* Modal unificado Importar / Exportar listas */
+.transfer-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.transfer-list-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 185px;
+  overflow-y: auto;
+}

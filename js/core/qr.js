@@ -164,14 +164,112 @@ function interleaveBlocks(dataCodewords, version) {
   return out;
 }
 
+const MASK_FNS = [
+  (r, c) => (r + c) % 2 === 0,
+  (r) => r % 2 === 0,
+  (_r, c) => c % 3 === 0,
+  (r, c) => (r + c) % 3 === 0,
+  (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+  (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+  (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+  (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0
+];
+
+function computeFormatBits(mask) {
+  const data = (0b01 << 3) | (mask & 0b111); // Level L = 01
+  let d = data << 10;
+  for (let i = 4; i >= 0; i--) {
+    if (d & (1 << (i + 10))) d ^= (0x537 << i);
+  }
+  return ((data << 10) | d) ^ 0x5412;
+}
+
+function evaluatePenalty(grid) {
+  const size = grid.length;
+  let penalty = 0;
+
+  // Rule 1: 5+ consecutive same-color modules in row or column
+  for (let r = 0; r < size; r++) {
+    let runLen = 1;
+    for (let c = 1; c < size; c++) {
+      if (grid[r][c] === grid[r][c - 1]) {
+        runLen++;
+      } else {
+        if (runLen >= 5) penalty += 3 + (runLen - 5);
+        runLen = 1;
+      }
+    }
+    if (runLen >= 5) penalty += 3 + (runLen - 5);
+  }
+  for (let c = 0; c < size; c++) {
+    let runLen = 1;
+    for (let r = 1; r < size; r++) {
+      if (grid[r][c] === grid[r - 1][c]) {
+        runLen++;
+      } else {
+        if (runLen >= 5) penalty += 3 + (runLen - 5);
+        runLen = 1;
+      }
+    }
+    if (runLen >= 5) penalty += 3 + (runLen - 5);
+  }
+
+  // Rule 2: 2x2 blocks of same color
+  for (let r = 0; r < size - 1; r++) {
+    for (let c = 0; c < size - 1; c++) {
+      const v = grid[r][c];
+      if (v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) {
+        penalty += 3;
+      }
+    }
+  }
+
+  // Rule 3: finder-like patterns 10111010000 or 00001011101
+  const matchPattern = (line) => {
+    let hits = 0;
+    for (let i = 0; i <= line.length - 11; i++) {
+      if (
+        (line[i] === 1 && line[i + 1] === 0 && line[i + 2] === 1 && line[i + 3] === 1 &&
+          line[i + 4] === 1 && line[i + 5] === 0 && line[i + 6] === 1 && line[i + 7] === 0 &&
+          line[i + 8] === 0 && line[i + 9] === 0 && line[i + 10] === 0) ||
+        (line[i] === 0 && line[i + 1] === 0 && line[i + 2] === 0 && line[i + 3] === 0 &&
+          line[i + 4] === 1 && line[i + 5] === 0 && line[i + 6] === 1 && line[i + 7] === 1 &&
+          line[i + 8] === 1 && line[i + 9] === 0 && line[i + 10] === 1)
+      ) {
+        hits++;
+      }
+    }
+    return hits * 40;
+  };
+  for (let r = 0; r < size; r++) penalty += matchPattern(grid[r]);
+  const colBuf = new Int8Array(size);
+  for (let c = 0; c < size; c++) {
+    for (let r = 0; r < size; r++) colBuf[r] = grid[r][c];
+    penalty += matchPattern(colBuf);
+  }
+
+  // Rule 4: dark module ratio deviation from 50%
+  let dark = 0;
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (grid[r][c] === 1) dark++;
+    }
+  }
+  const pct = (dark * 100) / (size * size);
+  const k = Math.floor(Math.abs(pct - 50) / 5);
+  penalty += k * 10;
+
+  return penalty;
+}
+
 function buildMatrix(version, codewords) {
   const size = version * 4 + 17;
-  const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+  const baseGrid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
   const reserved = Array.from({ length: size }, () => new Uint8Array(size));
 
   const setFixed = (r, c, val) => {
     if (r >= 0 && r < size && c >= 0 && c < size) {
-      grid[r][c] = val;
+      baseGrid[r][c] = val;
       reserved[r][c] = 1;
     }
   };
@@ -200,11 +298,15 @@ function buildMatrix(version, codewords) {
     setFixed(i, 6, i % 2 === 0 ? 1 : 0);
   }
 
-  // Alignment patterns
+  // Alignment patterns (solo omitir los que solapan los 3 finder patterns, nunca por timing lines)
   const pos = ALIGNMENT_POS[version];
   for (const r of pos) {
     for (const c of pos) {
-      if (reserved[r][c]) continue;
+      const overlapsFinder =
+        (r < 9 && c < 9) ||
+        (r < 9 && c >= size - 8) ||
+        (r >= size - 8 && c < 9);
+      if (overlapsFinder) continue;
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
           const val = Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0) ? 1 : 0;
@@ -239,47 +341,61 @@ function buildMatrix(version, codewords) {
     }
   }
 
-  // Place data bits (zigzag) + mask 0 ((r + c) % 2 === 0)
   const bitStream = [];
   for (const cw of codewords) {
     for (let b = 7; b >= 0; b--) bitStream.push((cw >> b) & 1);
   }
 
-  let bitIdx = 0;
-  let up = true;
-  for (let col = size - 1; col >= 1; col -= 2) {
-    if (col === 6) col--;
-    for (let step = 0; step < size; step++) {
-      const r = up ? size - 1 - step : step;
-      for (let dc = 0; dc < 2; dc++) {
-        const c = col - dc;
-        if (!reserved[r][c]) {
-          const bit = bitIdx < bitStream.length ? bitStream[bitIdx++] : 0;
-          grid[r][c] = ((r + c) % 2 === 0) ? (bit ^ 1) : bit;
+  let bestGrid = null;
+  let bestMask = 0;
+  let bestFmtBits = 0;
+  let bestPenalty = Infinity;
+
+  for (let mask = 0; mask < 8; mask++) {
+    const grid = baseGrid.map((row) => new Int8Array(row));
+    const maskFn = MASK_FNS[mask];
+    let bitIdx = 0;
+    let up = true;
+
+    for (let col = size - 1; col >= 1; col -= 2) {
+      if (col === 6) col--;
+      for (let step = 0; step < size; step++) {
+        const r = up ? size - 1 - step : step;
+        for (let dc = 0; dc < 2; dc++) {
+          const c = col - dc;
+          if (!reserved[r][c]) {
+            const bit = bitIdx < bitStream.length ? bitStream[bitIdx++] : 0;
+            grid[r][c] = maskFn(r, c) ? (bit ^ 1) : bit;
+          }
         }
       }
+      up = !up;
     }
-    up = !up;
+
+    const fmtBits = computeFormatBits(mask);
+    for (let k = 0; k < 15; k++) {
+      const bit = (fmtBits >> k) & 1;
+      // Copia 1 (superior izquierda: b14..b7 en fila 8, b6..b0 en col 8)
+      if (k >= 9) grid[8][14 - k] = bit;
+      else if (k >= 7) grid[8][15 - k] = bit;
+      else if (k === 6) grid[7][8] = bit;
+      else grid[k][8] = bit;
+
+      // Copia 2 (inferior izquierda col 8: b14..b8; superior derecha fila 8: b7..b0)
+      if (k >= 8) grid[size - 15 + k][8] = bit;
+      else grid[8][size - 1 - k] = bit;
+    }
+
+    const penalty = evaluatePenalty(grid);
+    if (penalty < bestPenalty) {
+      bestPenalty = penalty;
+      bestGrid = grid;
+      bestMask = mask;
+      bestFmtBits = fmtBits;
+    }
   }
 
-  // Format info for Level L (01) + Mask 0 (000) => 5-bit data 0b01000 => BCH + XOR 0x5412 = 0x77C4
-  // ISO/IEC 18004: b14 (MSB) en (8,0)/(size-1,8) hasta b0 (LSB) en (0,8)/(8,size-1)
-  const fmtBits = 0x77c4;
-  for (let k = 0; k < 15; k++) {
-    const bit = (fmtBits >> k) & 1;
-
-    // Copia 1 (superior izquierda: b14..b7 en fila 8, b6..b0 en col 8)
-    if (k >= 9) grid[8][14 - k] = bit;
-    else if (k >= 7) grid[8][15 - k] = bit;
-    else if (k === 6) grid[7][8] = bit;
-    else grid[k][8] = bit;
-
-    // Copia 2 (inferior izquierda col 8: b14..b8; superior derecha fila 8: b7..b0)
-    if (k >= 8) grid[size - 15 + k][8] = bit;
-    else grid[8][size - 1 - k] = bit;
-  }
-
-  return grid;
+  return { grid: bestGrid, mask: bestMask, fmtBits: bestFmtBits };
 }
 
 function escapeAttr(str) {
@@ -294,7 +410,7 @@ function escapeAttr(str) {
 /**
  * Genera la matriz binaria del código QR (para pruebas o renderizado), o null si excede V20-L.
  * @param {string} text
- * @returns {{ version: number, size: number, matrix: Int8Array[] }|null}
+ * @returns {{ version: number, size: number, mask: number, fmtBits: number, matrix: Int8Array[] }|null}
  */
 export function generateQrMatrix(text) {
   const bytes = new TextEncoder().encode(text);
@@ -303,8 +419,8 @@ export function generateQrMatrix(text) {
 
   const dataCw = encodeDataCodewords(bytes, version);
   const allCw = interleaveBlocks(dataCw, version);
-  const matrix = buildMatrix(version, allCw);
-  return { version, size: matrix.length, matrix };
+  const { grid, mask, fmtBits } = buildMatrix(version, allCw);
+  return { version, size: grid.length, mask, fmtBits, matrix: grid };
 }
 
 /**
@@ -330,5 +446,5 @@ export function generateQrSvg(text, ariaLabel = 'Código QR') {
     }
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="${escapeAttr(ariaLabel)}" style="width: 100%; max-width: 220px; height: auto; display: block; margin: 0 auto; background: #ffffff; border-radius: 12px;"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${pathData}" fill="#0f172a"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="${escapeAttr(ariaLabel)}" style="width: 100%; max-width: 260px; height: auto; display: block; margin: 0 auto; background: #ffffff; border-radius: 12px;"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${pathData}" fill="#000000"/></svg>`;
 }

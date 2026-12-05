@@ -20,17 +20,22 @@
     import { TRANSLATIONS, setLanguage, t } from '../js/core/i18n.js';
     import { formatMoney, parseNumericInput, parseQuantityInput } from '../js/core/currency.js';
     import { applyTheme, getNextQuickToggleMode, getSystemTheme, getThemeMode } from '../js/core/theme.js';
-    import { setDatabaseName, createId, putRecord, getById, getByIndex, deleteRecord, deleteByIndex } from '../js/core/db.js';
+    import { setDatabaseName, createId, putRecord, getById, getByIndex, deleteRecord, deleteByIndex, importAllData } from '../js/core/db.js';
     import { generateQrMatrix, generateQrSvg } from '../js/core/qr.js';
     import {
       buildCompletedSummary,
       buildListExportPayload,
+      buildListsBundleExportPayload,
       calculateListTotals,
       decodeSharePayload,
+      decodeSharePayloads,
       encodeListToShareLink,
+      encodeListsToShareLink,
       formatListForShare,
       importShoppingList,
+      importShoppingLists,
       parseListImportPayload,
+      parseListsImportPayload,
       parseLocalDateToNoonMs
     } from '../js/modules/market.js';
     import { buildPurchaseReport, formatAnnualSummaryCsv, formatAnnualSummaryText, formatReportForShare } from '../js/modules/reports.js';
@@ -131,14 +136,17 @@
       const qrSvg = generateQrSvg(shareUrl, 'QR Test');
       assert('QR offline genera SVG válido', typeof qrSvg === 'string' && qrSvg.startsWith('<svg') && qrSvg.includes('<path') && qrSvg.includes('aria-label="QR Test"'));
 
-      // Gate 0 / QR: Verificar bits de formato ISO 18004 y ausencia de celdas sin asignar (#23)
+      // Gate 0 / QR: Verificar bits de formato ISO 18004, patrones de alineamiento V7+ y ausencia de celdas sin asignar
       const checkQrSpec = (label, payloadText) => {
         const qr = generateQrMatrix(payloadText);
         assert(`QR matrix válida (${label})`, qr && qr.size >= 21);
-        const { size, matrix } = qr;
+        const { version, size, fmtBits, matrix } = qr;
         const hasUnset = matrix.some((row) => row.some((v) => v !== 0 && v !== 1));
         assert(`QR sin celdas sin asignar (${label})`, !hasUnset);
         assert(`QR módulo oscuro fijo (${label})`, matrix[size - 8][8] === 1);
+        if (version >= 7) {
+          assert(`QR patrón de alineamiento sobre timing V7+ (${label})`, matrix[6][22] === 1 && matrix[22][6] === 1);
+        }
 
         const copy1 = [
           matrix[8][0], matrix[8][1], matrix[8][2], matrix[8][3], matrix[8][4], matrix[8][5], matrix[8][7], matrix[8][8],
@@ -148,7 +156,7 @@
           matrix[size - 1][8], matrix[size - 2][8], matrix[size - 3][8], matrix[size - 4][8], matrix[size - 5][8], matrix[size - 6][8], matrix[size - 7][8],
           matrix[8][size - 8], matrix[8][size - 7], matrix[8][size - 6], matrix[8][size - 5], matrix[8][size - 4], matrix[8][size - 3], matrix[8][size - 2], matrix[8][size - 1]
         ].join('');
-        const expectedFmt = '111011111000100'; // 0x77C4 (b14..b0)
+        const expectedFmt = fmtBits.toString(2).padStart(15, '0');
         assert(`QR format info copia 1 ISO 18004 (${label})`, copy1 === expectedFmt);
         assert(`QR format info copia 2 ISO 18004 (${label})`, copy2 === expectedFmt);
       };
@@ -164,6 +172,52 @@
       assert('importShoppingList persiste lista e ítems en DB aislada', importedProducts.length === 2);
       await deleteByIndex('products', 'listId', importedList.id);
       await deleteRecord('shopping_lists', importedList.id);
+
+      // Gate 3+: Exportación / Importación multi-lista centralizada
+      const bundleEntries = [
+        { list: { title: 'Feria', currency: 'CLP', budgetLimit: 15000 }, items: [{ name: 'Tomates', category: 'Verduras', quantity: 2, unit: 'kg', unitPrice: 1200, inCart: false }] },
+        { list: { title: 'Farmacia', currency: 'CLP', budgetLimit: 20000 }, items: [{ name: 'Paracetamol', category: 'Otros', quantity: 1, unit: 'un', unitPrice: 2500, inCart: true }] }
+      ];
+      const bundleFile = buildListsBundleExportPayload(bundleEntries);
+      const parsedBundle = parseListsImportPayload(bundleFile);
+      assert('Multi-list file export/import payload válido', parsedBundle.length === 2 && parsedBundle[0].list.title === 'Feria' && parsedBundle[1].list.title === 'Farmacia');
+
+      const bundleToken = await encodeListsToShareLink(bundleEntries);
+      const decodedBundle = await decodeSharePayloads(`https://dnavarg.github.io/anotado/#import/${bundleToken}`);
+      assert('Multi-list share link roundtrip', decodedBundle.length === 2 && decodedBundle[1].items[0].name === 'Paracetamol');
+
+      const createdMulti = await importShoppingLists(decodedBundle);
+      assert('importShoppingLists persiste múltiples listas', createdMulti.length === 2);
+      for (const cl of createdMulti) {
+        await deleteByIndex('products', 'listId', cl.id);
+        await deleteRecord('shopping_lists', cl.id);
+      }
+
+      // Gate 0: Respaldo completo modo merge vs replace
+      const existingNoteId = createId();
+      const incomingNoteId = createId();
+      await putRecord('notes', { id: existingNoteId, title: 'Local Note', content: 'Keep', updatedAt: Date.now() });
+      await importAllData({
+        stores: {
+          notes: [
+            { id: existingNoteId, title: 'Overwritten?', content: 'No', updatedAt: Date.now() },
+            { id: incomingNoteId, title: 'New Note', content: 'Added', updatedAt: Date.now() }
+          ]
+        }
+      }, { mode: 'merge' });
+      const keptLocal = await getById('notes', existingNoteId);
+      const addedNew = await getById('notes', incomingNoteId);
+      assert('importAllData mode=merge conserva lo actual y agrega lo nuevo', keptLocal?.title === 'Local Note' && addedNew?.title === 'New Note');
+
+      await importAllData({
+        stores: {
+          notes: [{ id: incomingNoteId, title: 'Only New', content: 'Replaced', updatedAt: Date.now() }]
+        }
+      }, { mode: 'replace' });
+      const afterReplaceOld = await getById('notes', existingNoteId);
+      const afterReplaceNew = await getById('notes', incomingNoteId);
+      assert('importAllData mode=replace mantiene solo lo nuevo', afterReplaceOld === null && afterReplaceNew?.title === 'Only New');
+      await deleteRecord('notes', incomingNoteId);
 
       // Gate 5: Cierre de compra y Reportes por año, mes y categoría
       const snapChecked = buildCompletedSummary([

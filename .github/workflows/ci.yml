@@ -14,17 +14,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Install Playwright Chromium
+      - name: Install Playwright Chromium & jsQR
         run: |
-          npm install --no-save playwright
+          npm install --no-save playwright jsqr
           npx playwright install chromium
-      - name: Run module-tests.html in Chromium
+      - name: Run module-tests.html and QR decode check in Chromium
         run: |
           python3 -m http.server 4173 &
           SERVER_PID=$!
           sleep 1
           node <<'EOF'
           const { chromium } = require('playwright');
+          const jsQR = require('jsqr');
           (async () => {
             const browser = await chromium.launch();
             const page = await browser.newPage();
@@ -33,11 +34,55 @@ jobs:
             const summary = await page.textContent('.suite h2');
             const fails = await page.$$eval('.fail', els => els.map(e => e.textContent));
             console.log(summary);
-            await browser.close();
             if (fails.length > 0) {
               console.error('Failures:', fails);
+              await browser.close();
               process.exit(1);
             }
+
+            // Real QR decode verification (short V2/V3 URL + long V7+ compressed list URL)
+            const urls = [
+              'https://dnavarg.github.io/anotado/',
+              'https://dnavarg.github.io/anotado/#import/z_' + 'AbCdEf1234567890_-'.repeat(12)
+            ];
+            for (const targetUrl of urls) {
+              const qr = await page.evaluate(async (u) => {
+                const { generateQrMatrix } = await import('/js/core/qr.js');
+                const res = generateQrMatrix(u);
+                return { version: res.version, size: res.size, matrix: res.matrix.map(r => Array.from(r)) };
+              }, targetUrl);
+
+              const quiet = 4;
+              const scale = 4;
+              const total = (qr.size + quiet * 2) * scale;
+              const rgba = new Uint8ClampedArray(total * total * 4);
+              rgba.fill(255);
+              for (let r = 0; r < qr.size; r++) {
+                for (let c = 0; c < qr.size; c++) {
+                  if (qr.matrix[r][c] === 1) {
+                    for (let dy = 0; dy < scale; dy++) {
+                      for (let dx = 0; dx < scale; dx++) {
+                        const py = (r + quiet) * scale + dy;
+                        const px = (c + quiet) * scale + dx;
+                        const idx = (py * total + px) * 4;
+                        rgba[idx] = 0;
+                        rgba[idx + 1] = 0;
+                        rgba[idx + 2] = 0;
+                      }
+                    }
+                  }
+                }
+              }
+              const decoded = jsQR(rgba, total, total);
+              if (!decoded || decoded.data !== targetUrl) {
+                console.error('QR decode failed for V' + qr.version, decoded && decoded.data);
+                await browser.close();
+                process.exit(1);
+              }
+              console.log('QR decode OK: V' + qr.version + ' (' + targetUrl.length + ' chars)');
+            }
+
+            await browser.close();
           })();
           EOF
           kill $SERVER_PID

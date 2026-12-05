@@ -169,25 +169,54 @@ export async function exportAllData() {
 
 /**
  * Importa registros desde un respaldo JSON previamente exportado.
+ * @param {object} payload
+ * @param {{ mode?: 'replace' | 'merge' }} [options]
  */
-export async function importAllData(payload) {
+export async function importAllData(payload, { mode = 'replace' } = {}) {
   if (!payload || typeof payload !== 'object' || !payload.stores) {
     throw new Error('Formato de respaldo inválido');
   }
 
   const db = await openDB();
-  const validNames = STORES.map((s) => s.name).filter((name) => Array.isArray(payload.stores[name]));
+  const validDefs = STORES.filter((s) => Array.isArray(payload.stores[s.name]));
+  const validNames = validDefs.map((s) => s.name);
   if (validNames.length === 0) {
     throw new Error('El respaldo no contiene tablas válidas');
   }
 
+  let existingByStore = null;
+  if (mode === 'merge') {
+    existingByStore = new Map();
+    for (const def of validDefs) {
+      const current = await getAll(def.name);
+      existingByStore.set(
+        def.name,
+        new Map(current.map((rec) => [rec[def.keyPath], rec]))
+      );
+    }
+  }
+
   return new Promise((resolve, reject) => {
     const tx = db.transaction(validNames, 'readwrite');
-    for (const name of validNames) {
-      const store = tx.objectStore(name);
-      store.clear();
-      for (const record of payload.stores[name]) {
-        store.put(record);
+    for (const def of validDefs) {
+      const store = tx.objectStore(def.name);
+      if (mode !== 'merge') {
+        store.clear();
+        for (const record of payload.stores[def.name]) {
+          store.put(record);
+        }
+      } else {
+        const existingMap = existingByStore.get(def.name);
+        for (const record of payload.stores[def.name]) {
+          if (!record || record[def.keyPath] == null) continue;
+          const key = record[def.keyPath];
+          if (def.name === 'settings' && key === 'user_prefs') {
+            const existingPrefs = existingMap.get('user_prefs');
+            store.put(existingPrefs ? { ...record, ...existingPrefs, id: 'user_prefs' } : record);
+          } else if (!existingMap.has(key)) {
+            store.put(record);
+          }
+        }
       }
     }
     tx.oncomplete = () => resolve(true);
