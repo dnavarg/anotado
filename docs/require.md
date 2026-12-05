@@ -30,16 +30,25 @@ Aplicación móvil ligera (PWA), 100% *Offline-First*, diseñada con foco especi
 ### 2.1. Navegación Principal desde el Home Hub (Menú Principal)
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#3949AB', 'lineColor': '#546E7A', 'fontSize': '14px'}}}%%
 flowchart TD
-    AppOpen(["Abrir App en el Celular"]) --> Home["🏠 MENÚ PRINCIPAL (Home Hub)\nDiseño limpio, botones grandes para adultos"]
-    
-    Home --> ActionMarket["🛒 Lista de Compras & Supermercado\n(Precios, Góndola, Calculadora)"]
-    Home --> ActionReminders["⏰ Recordatorios & Alarmas\n(Fechas, Horas, Trámites)"]
-    Home --> ActionNotes["📝 Notas Rápidas & Apuntes\n(Ideas, Textos, Tareas)"]
-    Home --> ActionSettings["⚙️ Configuración\n(Tema Claro/Oscuro, Moneda, Idioma)"]
+    classDef terminal     fill:#E8F5E9,stroke:#2E7D32,stroke-width:1.5px,color:#1B5E20,font-weight:bold
+    classDef orchestrator fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D47A1,font-weight:bold
+    classDef module       fill:#E8EAF6,stroke:#3949AB,stroke-width:1.5px,color:#1A237E
+    classDef core         fill:#EDE7F6,stroke:#5E35B1,stroke-width:1px,color:#311B92
 
-    ActionReminders -. "Vincular Lista" .-> ActionMarket
-    ActionNotes -. "Crear Alarma" .-> ActionReminders
+    AppOpen(["Abrir App en el Celular"]):::terminal --> Home["🏠 MENÚ PRINCIPAL (Home Hub)"]:::orchestrator
+
+    Home -->|"navega"| ActionMarket["🛒 Lista de Compras y Súper"]:::module
+    Home -->|"navega"| ActionReminders["⏰ Recordatorios y Alarmas"]:::module
+    Home -->|"navega"| ActionNotes["📝 Notas Rápidas y Apuntes"]:::module
+    Home -->|"abre modal"| ActionSettings["⚙️ Configuración (Tema, Moneda, Idioma)"]:::core
+
+    ActionReminders -.->|"Vincular Lista"| ActionMarket
+    ActionNotes -.->|"Crear Alarma"| ActionReminders
+
+    linkStyle default stroke:#546E7A,stroke-width:1.5px
+    linkStyle 5,6 stroke:#3949AB,stroke-width:1.5px,stroke-dasharray:4 2
 ```
 
 ---
@@ -47,23 +56,30 @@ flowchart TD
 ### 2.2. Flujo Integrado: Recordatorio de Compras con Presupuesto ➡️ Modo Góndola
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#3949AB', 'lineColor': '#546E7A', 'fontSize': '14px'}}}%%
 flowchart TD
-    Start(["Usuario quiere planificar una compra"]) --> CreateReminder["Crear Nuevo Recordatorio\nEj: 'Súper el Domingo a las 10:00'"]
-    CreateReminder --> SelectCat{"Seleccionar Categoría"}
-    
-    SelectCat -- "Compras / Supermercado" --> PromptLink{"¿Desea armar la Lista de Compras\ny fijar Presupuesto estimado?"}
-    SelectCat -- "Otra (Médico, Trámite, etc.)" --> SaveSimpleReminder["Guardar Recordatorio Estándar"]
-    
-    PromptLink -- "Sí" --> SetBudget["Fijar Presupuesto Estimado (ej: $40.000)"]
-    SetBudget --> DraftList["Ir agregando productos durante la semana\n(desde casa / heladera)"]
-    DraftList --> SaveLinked["Guardar Recordatorio Enlazado a Lista"]
-    
-    SaveLinked --> SundayTrigger{"Llega el Domingo 10:00\n(Notificación / Alarma)"}
-    SundayTrigger --> OpenDirect["Notificación abre directamente\nla Lista en 'Modo Góndola'"]
-    
-    OpenDirect --> InStore["Carga de precios reales y cantidades"]
-    InStore --> LiveCalc["Cálculo en vivo de Carrito vs Presupuesto"]
-    LiveCalc --> FinishStore(["Fin de compra / Caja"])
+    classDef terminal fill:#E8F5E9,stroke:#2E7D32,stroke-width:1.5px,color:#1B5E20,font-weight:bold
+    classDef step     fill:#E8EAF6,stroke:#3949AB,stroke-width:1.5px,color:#1A237E
+    classDef decision fill:#FFF8E1,stroke:#F57F17,stroke-width:1.5px,color:#E65100
+
+    Start(["Planificar una compra"]):::terminal --> CreateReminder["Crear Recordatorio (Súper Domingo 10:00)"]:::step
+    CreateReminder --> SelectCat{"Seleccionar Categoría"}:::decision
+
+    SelectCat -->|"Compras / Súper"| PromptLink{"¿Armar Lista y Presupuesto?"}:::decision
+    SelectCat -->|"Otra (Médico, Trámite)"| SaveSimpleReminder["Guardar Recordatorio Estándar"]:::terminal
+
+    PromptLink -->|"Sí"| SetBudget["Fijar Presupuesto (ej: 40.000)"]:::step
+    SetBudget --> DraftList["Agregar productos en la semana"]:::step
+    DraftList --> SaveLinked["Guardar Recordatorio Enlazado"]:::step
+
+    SaveLinked --> SundayTrigger{"Domingo 10:00 (Alarma)"}:::decision
+    SundayTrigger --> OpenDirect["Abre Lista en Modo Góndola"]:::step
+
+    OpenDirect --> InStore["Cargar precios y cantidades"]:::step
+    InStore --> LiveCalc["Cálculo en vivo vs Presupuesto"]:::step
+    LiveCalc --> FinishStore(["Fin de compra / Caja"]):::terminal
+
+    linkStyle default stroke:#546E7A,stroke-width:1.5px
 ```
 
 ---
@@ -71,19 +87,20 @@ flowchart TD
 ### 2.3. Diagrama de Relación de Datos (ERD Modular y Desacoplado)
 
 ```mermaid
+%%{init: {'theme': 'base'}}%%
 erDiagram
     SETTINGS {
-        string themeMode "system | light | dark"
-        string language "es | en"
-        string defaultCurrency "ARS | USD | EUR | MXN | CLP"
-        boolean highContrast "true | false"
+        string id PK
+        string themeMode "system / light / dark"
+        string language "es / en"
+        string defaultCurrency "ARS / USD / EUR / MXN / CLP"
     }
 
     REMINDER {
         uuid id PK
         string title
         datetime scheduledTime
-        string category "Supermercado | Medico | Pagos | General"
+        string category "Supermercado / Medico / Pagos / General"
         boolean isCompleted
         uuid linkedShoppingListId FK "Opcional"
         uuid linkedNoteId FK "Opcional"
@@ -109,11 +126,19 @@ erDiagram
         boolean inCart
     }
 
+    PRICE_HISTORY {
+        string nameKey PK
+        string name
+        string category
+        decimal lastPrice
+        decimal prevPrice
+    }
+
     NOTE {
         uuid id PK
         string title
         string content
-        string type "text | checklist"
+        string type "text / checklist"
         string tags
         boolean isPinned
     }
@@ -121,6 +146,7 @@ erDiagram
     REMINDER ||--o| SHOPPING_LIST : "puede enlazar"
     REMINDER ||--o| NOTE : "puede enlazar"
     SHOPPING_LIST ||--|{ PRODUCT_ITEM : "contiene"
+    PRODUCT_ITEM }o--o| PRICE_HISTORY : "registra ultimo precio"
 ```
 
 ---

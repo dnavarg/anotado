@@ -7,37 +7,46 @@ Este documento mapea la estructura de archivos, el flujo entre módulos y las et
 ## 1. Diagrama de Arquitectura
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#E8EAF6', 'primaryTextColor': '#1A237E', 'primaryBorderColor': '#3949AB', 'lineColor': '#546E7A', 'fontSize': '14px'}}}%%
 flowchart TD
-    HTML["index.html (Cascarón fijo)\n#sidebar | #topbar | #content | #sticky-bar | #modal-root | #toast-root"] --> APP["js/app.js (Router y Orquestador)"]
+    classDef entrypoint   fill:#ECEFF1,stroke:#455A64,stroke-width:1.5px,color:#263238,font-weight:bold
+    classDef orchestrator fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D47A1,font-weight:bold
+    classDef core         fill:#EDE7F6,stroke:#5E35B1,stroke-width:1px,color:#311B92
+    classDef module       fill:#E8EAF6,stroke:#3949AB,stroke-width:1.5px,color:#1A237E
+
+    HTML["index.html (Cascarón fijo)"]:::entrypoint -->|"carga módulo"| APP["js/app.js (Router y Orquestador)"]:::orchestrator
 
     subgraph Core["Capa Core (Servicios compartidos)"]
-        DB["db.js (IndexedDB: AnotadoDB)"]
-        I18N["i18n.js (ES / EN)"]
-        CURR["currency.js (CLP, USD, EUR, ARS, MXN)"]
-        THEME["theme.js (Sistema / Claro / Oscuro)"]
-        UI["ui.js (Modales, Confirmaciones, Toasts)"]
-        QR["qr.js (Generador QR SVG offline)"]
+        DB["db.js (IndexedDB: AnotadoDB)"]:::core
+        I18N["i18n.js (ES / EN)"]:::core
+        CURR["currency.js (CLP, USD, EUR, ARS, MXN)"]:::core
+        THEME["theme.js (Sistema / Claro / Oscuro)"]:::core
+        UI["ui.js (Modales, Confirmaciones, Toasts)"]:::core
+        QR["qr.js (Generador QR SVG offline)"]:::core
     end
 
     subgraph Modules["Capa Módulos (Pantallas)"]
-        HOME["home.js -> Menú Principal"]
-        MKT["market.js -> Mis Listas + Modo Góndola"]
-        REM["reminders.js -> Recordatorios + .ics"]
-        NOTE["notes.js -> Notas + Checklists"]
+        HOME["home.js - Menú Principal"]:::module
+        MKT["market.js - Mis Listas y Góndola"]:::module
+        REM["reminders.js - Recordatorios y .ics"]:::module
+        NOTE["notes.js - Notas y Checklists"]:::module
     end
 
-    APP --> HOME
-    APP --> MKT
-    APP --> REM
-    APP --> NOTE
+    APP -->|"renderHome()"| HOME
+    APP -->|"renderMarket()"| MKT
+    APP -->|"renderReminders()"| REM
+    APP -->|"renderNotes()"| NOTE
 
-    HOME --> Core
-    MKT --> Core
-    REM --> Core
-    NOTE --> Core
+    HOME -->|"usa servicios"| Core
+    MKT -->|"usa servicios"| Core
+    REM -->|"usa servicios"| Core
+    NOTE -->|"usa servicios"| Core
 
-    NOTE -. "Botón Crear Alarma" .-> REM
-    REM -. "Abrir Lista vinculada" .-> MKT
+    NOTE -.->|"Botón Crear Alarma"| REM
+    REM -.->|"Abrir Lista vinculada"| MKT
+
+    linkStyle default stroke:#546E7A,stroke-width:1.5px
+    linkStyle 9,10 stroke:#3949AB,stroke-width:1.5px,stroke-dasharray:4 2
 ```
 
 ---
