@@ -4,7 +4,7 @@
  */
 
 import { createId, deleteRecord, getAll, getById, putRecord } from '../core/db.js';
-import { t, getLanguage } from '../core/i18n.js';
+import { t } from '../core/i18n.js';
 import { formatMoney, getDefaultCurrency, parseNumericInput } from '../core/currency.js';
 import { closeModal, confirmModal, escapeHtml, openModal, showToast } from '../core/ui.js';
 
@@ -27,7 +27,7 @@ function toLocalDateTimeInput(isoOrMs) {
 export async function openReminderModal({ reminder = null, prefillTitle = '', linkedNoteId = null, onSaved } = {}) {
   const isEdit = Boolean(reminder);
   const selectedCat = reminder?.category || 'shopping';
-  const defaultBudget = reminder?.linkedBudgetLimit || 40000;
+  const defaultBudget = '';
 
   const html = `
     <form id="reminder-form">
@@ -67,7 +67,7 @@ export async function openReminderModal({ reminder = null, prefillTitle = '', li
         </label>
         <div id="rem-budget-wrap" class="field" style="margin-top: 12px; margin-bottom: 0;">
           <label for="rem-budget">${escapeHtml(t('market.budgetLabel'))} (${escapeHtml(getDefaultCurrency())})</label>
-          <input id="rem-budget" class="input" type="text" inputmode="decimal" value="${escapeHtml(defaultBudget)}" />
+          <input id="rem-budget" class="input" type="text" inputmode="decimal" placeholder="0" value="${escapeHtml(defaultBudget)}" />
         </div>
       </div>
 
@@ -104,9 +104,18 @@ export async function openReminderModal({ reminder = null, prefillTitle = '', li
     if (!title || !dtVal) return;
 
     const scheduledTime = new Date(dtVal).getTime();
+    if (!Number.isFinite(scheduledTime)) return;
     let linkedShoppingListId = reminder?.linkedShoppingListId || null;
 
     if (linkedShoppingListId && category !== 'shopping') {
+      const confirmedUnlink = await confirmModal({
+        title: t('reminders.editReminder'),
+        message: t('reminders.unlinkListConfirm'),
+        confirmLabel: t('app.save'),
+        cancelLabel: t('app.cancel'),
+        danger: true
+      });
+      if (!confirmedUnlink) return;
       linkedShoppingListId = null;
     }
 
@@ -121,11 +130,18 @@ export async function openReminderModal({ reminder = null, prefillTitle = '', li
         budgetLimit,
         targetDate: scheduledTime,
         isArchived: false,
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        updatedAt: Date.now()
       };
       await putRecord('shopping_lists', newList);
       linkedShoppingListId = newList.id;
     }
+
+    const keepNotified = Boolean(
+      reminder?.notified &&
+      scheduledTime === reminder.scheduledTime &&
+      scheduledTime <= Date.now()
+    );
 
     const record = {
       id: reminder?.id || createId(),
@@ -133,7 +149,7 @@ export async function openReminderModal({ reminder = null, prefillTitle = '', li
       scheduledTime,
       category,
       isCompleted: reminder?.isCompleted || false,
-      notified: false,
+      notified: keepNotified,
       linkedShoppingListId,
       linkedNoteId: reminder?.linkedNoteId || linkedNoteId || null,
       createdAt: reminder?.createdAt || Date.now()
@@ -229,7 +245,7 @@ export async function renderReminders(container, { navigate }) {
     <section>
       <div class="toolbar">
         <div>
-          <h2 style="margin: 0; font-size: 1.4rem; font-weight: 900;">⏰ ${escapeHtml(t('reminders.title'))}</h2>
+          <h1 style="margin: 0; font-size: 1.4rem; font-weight: 900;">⏰ ${escapeHtml(t('reminders.title'))}</h1>
           <span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('reminders.subtitle'))}</span>
         </div>
         <button type="button" id="btn-new-reminder" class="btn btn-blue">

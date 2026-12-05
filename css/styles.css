@@ -31,14 +31,18 @@
   --primary-soft-dark: rgba(16, 185, 129, 0.16);
   --primary-soft-text-light: #065f46;
   --primary-soft-text-dark: #34d399;
-  --blue-light: #2563eb;
-  --blue-dark: #3b82f6;
+  --blue-light: #1d4ed8;
+  --blue-dark: #60a5fa;
+  --blue-text-light: #ffffff;
+  --blue-text-dark: #0f172a;
   --blue-soft-light: #dbeafe;
   --blue-soft-dark: rgba(59, 130, 246, 0.18);
   --blue-soft-text-light: #1e40af;
   --blue-soft-text-dark: #93c5fd;
-  --amber-light: #d97706;
+  --amber-light: #b45309;
   --amber-dark: #f59e0b;
+  --amber-text-light: #ffffff;
+  --amber-text-dark: #0f172a;
   --amber-soft-light: #fef3c7;
   --amber-soft-dark: rgba(245, 158, 11, 0.18);
   --amber-soft-text-light: #92400e;
@@ -53,6 +57,10 @@
   --scrollbar-track-dark: #0f172a;
   --scrollbar-thumb-light: #64748b;
   --scrollbar-thumb-dark: #64748b;
+  --shadow-color-light: rgba(15, 23, 42, 0.08);
+  --shadow-color-dark: rgba(0, 0, 0, 0.45);
+  --shadow-lg-color-light: rgba(15, 23, 42, 0.12);
+  --shadow-lg-color-dark: rgba(0, 0, 0, 0.55);
 
   /* Defaults claros (fallback sin light-dark) */
   --bg: var(--bg-light);
@@ -69,9 +77,11 @@
   --primary-soft: var(--primary-soft-light);
   --primary-soft-text: var(--primary-soft-text-light);
   --blue: var(--blue-light);
+  --blue-text: var(--blue-text-light);
   --blue-soft: var(--blue-soft-light);
   --blue-soft-text: var(--blue-soft-text-light);
   --amber: var(--amber-light);
+  --amber-text: var(--amber-text-light);
   --amber-soft: var(--amber-soft-light);
   --amber-soft-text: var(--amber-soft-text-light);
   --danger: var(--danger-light);
@@ -79,8 +89,10 @@
   --danger-soft-text: var(--danger-soft-text-light);
   --scrollbar-track: var(--scrollbar-track-light);
   --scrollbar-thumb: var(--scrollbar-thumb-light);
-  --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 -4px 18px rgba(15, 23, 42, 0.08);
+  --shadow-color: var(--shadow-color-light);
+  --shadow-lg-color: var(--shadow-lg-color-light);
+  --shadow: 0 2px 10px var(--shadow-color);
+  --shadow-lg: 0 -4px 20px var(--shadow-lg-color);
 
   @media (prefers-color-scheme: dark) {
     --bg: var(--bg-dark);
@@ -97,9 +109,11 @@
     --primary-soft: var(--primary-soft-dark);
     --primary-soft-text: var(--primary-soft-text-dark);
     --blue: var(--blue-dark);
+    --blue-text: var(--blue-text-dark);
     --blue-soft: var(--blue-soft-dark);
     --blue-soft-text: var(--blue-soft-text-dark);
     --amber: var(--amber-dark);
+    --amber-text: var(--amber-text-dark);
     --amber-soft: var(--amber-soft-dark);
     --amber-soft-text: var(--amber-soft-text-dark);
     --danger: var(--danger-dark);
@@ -107,8 +121,8 @@
     --danger-soft-text: var(--danger-soft-text-dark);
     --scrollbar-track: var(--scrollbar-track-dark);
     --scrollbar-thumb: var(--scrollbar-thumb-dark);
-    --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-    --shadow-lg: 0 -4px 20px rgba(0, 0, 0, 0.5);
+    --shadow-color: var(--shadow-color-dark);
+    --shadow-lg-color: var(--shadow-lg-color-dark);
   }
 }
 
@@ -136,9 +150,11 @@
   --primary-soft: var(--primary-soft-light);
   --primary-soft-text: var(--primary-soft-text-light);
   --blue: var(--blue-light);
+  --blue-text: var(--blue-text-light);
   --blue-soft: var(--blue-soft-light);
   --blue-soft-text: var(--blue-soft-text-light);
   --amber: var(--amber-light);
+  --amber-text: var(--amber-text-light);
   --amber-soft: var(--amber-soft-light);
   --amber-soft-text: var(--amber-soft-text-light);
   --danger: var(--danger-light);
@@ -146,8 +162,8 @@
   --danger-soft-text: var(--danger-soft-text-light);
   --scrollbar-track: var(--scrollbar-track-light);
   --scrollbar-thumb: var(--scrollbar-thumb-light);
-  --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 -4px 18px rgba(15, 23, 42, 0.08);
+  --shadow-color: var(--shadow-color-light);
+  --shadow-lg-color: var(--shadow-lg-color-light);
 }
 
 [data-theme="dark"] {
@@ -165,9 +181,11 @@
   --primary-soft: var(--primary-soft-dark);
   --primary-soft-text: var(--primary-soft-text-dark);
   --blue: var(--blue-dark);
+  --blue-text: var(--blue-text-dark);
   --blue-soft: var(--blue-soft-dark);
   --blue-soft-text: var(--blue-soft-text-dark);
   --amber: var(--amber-dark);
+  --amber-text: var(--amber-text-dark);
   --amber-soft: var(--amber-soft-dark);
   --amber-soft-text: var(--amber-soft-text-dark);
   --danger: var(--danger-dark);
@@ -175,8 +193,8 @@
   --danger-soft-text: var(--danger-soft-text-dark);
   --scrollbar-track: var(--scrollbar-track-dark);
   --scrollbar-thumb: var(--scrollbar-thumb-dark);
-  --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 -4px 20px rgba(0, 0, 0, 0.5);
+  --shadow-color: var(--shadow-color-dark);
+  --shadow-lg-color: var(--shadow-lg-color-dark);
 }
 
 @supports (color: light-dark(white, black)) {
@@ -195,9 +213,11 @@
     --primary-soft: light-dark(var(--primary-soft-light), var(--primary-soft-dark));
     --primary-soft-text: light-dark(var(--primary-soft-text-light), var(--primary-soft-text-dark));
     --blue: light-dark(var(--blue-light), var(--blue-dark));
+    --blue-text: light-dark(var(--blue-text-light), var(--blue-text-dark));
     --blue-soft: light-dark(var(--blue-soft-light), var(--blue-soft-dark));
     --blue-soft-text: light-dark(var(--blue-soft-text-light), var(--blue-soft-text-dark));
     --amber: light-dark(var(--amber-light), var(--amber-dark));
+    --amber-text: light-dark(var(--amber-text-light), var(--amber-text-dark));
     --amber-soft: light-dark(var(--amber-soft-light), var(--amber-soft-dark));
     --amber-soft-text: light-dark(var(--amber-soft-text-light), var(--amber-soft-text-dark));
     --danger: light-dark(var(--danger-light), var(--danger-dark));
@@ -205,8 +225,8 @@
     --danger-soft-text: light-dark(var(--danger-soft-text-light), var(--danger-soft-text-dark));
     --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
     --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
-    --shadow: light-dark(0 2px 8px rgba(15, 23, 42, 0.06), 0 2px 10px rgba(0, 0, 0, 0.35));
-    --shadow-lg: light-dark(0 -4px 18px rgba(15, 23, 42, 0.08), 0 -4px 20px rgba(0, 0, 0, 0.5));
+    --shadow-color: light-dark(var(--shadow-color-light), var(--shadow-color-dark));
+    --shadow-lg-color: light-dark(var(--shadow-lg-color-light), var(--shadow-lg-color-dark));
   }
 }
 
@@ -433,12 +453,12 @@ button, input, select, textarea {
 
 .btn-blue {
   background-color: var(--blue);
-  color: #ffffff;
+  color: var(--blue-text);
 }
 
 .btn-amber {
   background-color: var(--amber);
-  color: #ffffff;
+  color: var(--amber-text);
 }
 
 .btn-danger {
@@ -674,15 +694,15 @@ button, input, select, textarea {
 }
 
 .check-circle {
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 2px solid var(--border-strong);
   background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 900;
   cursor: pointer;
   flex-shrink: 0;

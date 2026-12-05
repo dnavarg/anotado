@@ -19,6 +19,55 @@ const UNIT_STEPS = {
 };
 
 let selectedCategory = 'ALL';
+let lastRenderedListId = null;
+
+async function touchList(list) {
+  if (!list) return;
+  list.updatedAt = Date.now();
+  await putRecord('shopping_lists', list);
+}
+
+async function shareOrCopy({ title, text, url, successToast, fallbackTitle }) {
+  if (navigator.share) {
+    try {
+      await navigator.share(url ? { title, text, url } : { title, text });
+      return true;
+    } catch (err) {
+      if (err?.name === 'AbortError') return false;
+    }
+  }
+
+  const content = url || text;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(content);
+      showToast(successToast);
+      return true;
+    } catch {
+      // Respaldo con texto seleccionable cuando falla clipboard
+    }
+  }
+
+  openModal(
+    fallbackTitle,
+    `
+      <div class="field">
+        <label for="manual-copy-area">${escapeHtml(t('market.manualCopyHint'))}</label>
+        <textarea id="manual-copy-area" class="textarea" readonly rows="4">${escapeHtml(content)}</textarea>
+      </div>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" id="manual-copy-close" class="btn btn-primary">${escapeHtml(t('app.close'))}</button>
+      </div>
+    `
+  );
+  const area = document.getElementById('manual-copy-area');
+  if (area) {
+    area.focus();
+    area.select();
+  }
+  document.getElementById('manual-copy-close')?.addEventListener('click', () => closeModal());
+  return false;
+}
 
 /**
  * Calcula los totales de una lista usando aritmética entera (centavos) para evitar errores de punto flotante.
@@ -336,7 +385,7 @@ function openListModal(existingList, onSaved) {
           <label for="list-budget">${escapeHtml(t('market.budgetLabel'))}</label>
           <input id="list-budget" class="input" type="text" inputmode="decimal"
             placeholder="0"
-            value="${escapeHtml(existingList?.budgetLimit ?? 40000)}" />
+            value="${escapeHtml(existingList?.budgetLimit > 0 ? existingList.budgetLimit : '')}" />
         </div>
       </div>
 
@@ -527,6 +576,7 @@ async function openProductModal(list, existingItem, onSaved) {
       });
     }
 
+    await touchList(list);
     closeModal();
     onSaved();
   });
@@ -547,7 +597,7 @@ async function deleteShoppingList(listId) {
 async function openExportListModal(list, items) {
   const token = await encodeListToShareLink(list, items);
   const shareUrl = `${window.location.origin}${window.location.pathname}#import/${token}`;
-  const qrSvg = generateQrSvg(shareUrl);
+  const qrSvg = generateQrSvg(shareUrl, t('market.exportQrAria'));
 
   const html = `
     <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -586,20 +636,14 @@ async function openExportListModal(list, items) {
   openModal(`${t('market.exportModalTitle')}: ${list.title}`, html);
 
   document.getElementById('btn-export-share-link').addEventListener('click', async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: list.title, text: list.title, url: shareUrl });
-        closeModal();
-        return;
-      } catch {
-        // Fallback al portapapeles
-      }
-    }
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(shareUrl);
-      showToast(t('market.linkCopiedToast'));
-    }
-    closeModal();
+    const done = await shareOrCopy({
+      title: list.title,
+      text: list.title,
+      url: shareUrl,
+      successToast: t('market.linkCopiedToast'),
+      fallbackTitle: t('market.exportLinkBtn')
+    });
+    if (done) closeModal();
   });
 
   document.getElementById('btn-export-download-file').addEventListener('click', () => {
@@ -678,6 +722,8 @@ function openImportListModal(onImported) {
       onImported(created);
     } catch {
       showToast(t('market.importErrorToast'));
+    } finally {
+      e.target.value = '';
     }
   });
 }
@@ -686,6 +732,7 @@ function openImportListModal(onImported) {
  * Pantalla intermedia: Administrador de Listas de Compras (CRUD completo de listas).
  */
 async function renderListsManager(container, stickyBar, { navigate }) {
+  lastRenderedListId = null;
   stickyBar.classList.add('hidden');
   stickyBar.innerHTML = '';
 
@@ -709,7 +756,7 @@ async function renderListsManager(container, stickyBar, { navigate }) {
     <section>
       <div class="toolbar">
         <div>
-          <h2 style="margin: 0; font-size: 1.4rem; font-weight: 900;">🛒 ${escapeHtml(t('market.myLists'))}</h2>
+          <h1 style="margin: 0; font-size: 1.4rem; font-weight: 900;">🛒 ${escapeHtml(t('market.myLists'))}</h1>
           <span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('market.myListsSubtitle'))}</span>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -861,6 +908,13 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
   }
   const allItems = await getByIndex('products', 'listId', activeList.id);
 
+  if (activeList.id !== lastRenderedListId) {
+    selectedCategory = 'ALL';
+    lastRenderedListId = activeList.id;
+  } else if (selectedCategory !== 'ALL' && !allItems.some((it) => it.category === selectedCategory)) {
+    selectedCategory = 'ALL';
+  }
+
   // Ordenar: pendientes primero, en el carro al final
   const sortedItems = [...allItems].sort((a, b) => {
     if (a.inCart !== b.inCart) return a.inCart ? 1 : -1;
@@ -875,27 +929,39 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
 
   container.innerHTML = `
     <section>
-      <!-- Acciones de la Lista (Agregar primero, Finalizar y Compartir) -->
+      <h1 class="visually-hidden">${escapeHtml(activeList.title)}</h1>
+
+      ${activeList.isArchived ? `
+        <div class="card" style="margin-bottom: 12px; background-color: var(--amber-soft); color: var(--amber-soft-text); border-color: var(--amber); font-size: 0.9rem; font-weight: 700;">
+          📦 ${escapeHtml(t('market.archivedBadge'))} — ${escapeHtml(activeList.title)}
+        </div>
+      ` : ''}
+
+      <!-- Acciones de la Lista -->
       <div class="toolbar">
         <div style="display: flex; gap: 8px; flex-wrap: wrap; width: 100%;">
+          <button type="button" id="btn-back-to-lists" class="btn btn-sm btn-ghost">◀ ${escapeHtml(t('market.backToLists'))}</button>
           <button type="button" id="btn-add-product" class="btn btn-sm btn-primary">+ ${escapeHtml(t('market.addItem'))}</button>
           <button type="button" id="btn-archive-list" class="btn btn-sm btn-ghost">
             ${activeList.isArchived ? `↩️ ${escapeHtml(t('market.reopenList'))}` : `✓ ${escapeHtml(t('market.finishShopping'))}`}
           </button>
+          ${totals.inCartCount > 0 ? `
+            <button type="button" id="btn-clear-cart" class="btn btn-sm btn-ghost" style="color: var(--danger);">🗑️ ${escapeHtml(t('market.clearCart'))}</button>
+          ` : ''}
           <button type="button" id="btn-share-list" class="btn btn-sm btn-ghost">💬 ${escapeHtml(t('market.shareBtn'))}</button>
         </div>
       </div>
 
       <!-- Chips de Categoría -->
-      <div class="chip-row" role="tablist">
-        <button type="button" class="chip ${selectedCategory === 'ALL' ? 'active' : ''}" data-cat="ALL">
+      <div class="chip-row" role="group" aria-label="${escapeHtml(t('market.category'))}">
+        <button type="button" class="chip ${selectedCategory === 'ALL' ? 'active' : ''}" data-cat="ALL" aria-pressed="${selectedCategory === 'ALL' ? 'true' : 'false'}">
           ${escapeHtml(t('app.all'))} (${allItems.length})
         </button>
         ${CATEGORY_KEYS.map((key) => {
           const count = allItems.filter((it) => it.category === key).length;
           if (count === 0) return '';
           return `
-            <button type="button" class="chip ${selectedCategory === key ? 'active' : ''}" data-cat="${key}">
+            <button type="button" class="chip ${selectedCategory === key ? 'active' : ''}" data-cat="${key}" aria-pressed="${selectedCategory === key ? 'true' : 'false'}">
               ${escapeHtml(t('market.categories.' + key))} (${count})
             </button>
           `;
@@ -934,9 +1000,9 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
                 <div class="product-actions">
                   <div class="price-tag">${escapeHtml(formatMoney(subtotal, activeList.currency))}</div>
                   <div style="display: flex; align-items: center; gap: 6px;">
-                    <button type="button" class="btn btn-sm btn-ghost btn-touch" data-qty-minus="${escapeHtml(item.id)}" aria-label="-">-</button>
-                    <button type="button" class="btn btn-sm btn-ghost btn-touch" data-qty-plus="${escapeHtml(item.id)}" aria-label="+">+</button>
-                    <button type="button" class="btn btn-sm btn-ghost btn-touch" style="margin-left: 8px; color: var(--danger);" data-del-prod="${escapeHtml(item.id)}" aria-label="${escapeHtml(t('app.delete'))}">✕</button>
+                    <button type="button" class="btn btn-sm btn-ghost btn-touch" data-qty-minus="${escapeHtml(item.id)}" aria-label="${escapeHtml(t('market.decreaseQty'))} ${escapeHtml(item.name)}">-</button>
+                    <button type="button" class="btn btn-sm btn-ghost btn-touch" data-qty-plus="${escapeHtml(item.id)}" aria-label="${escapeHtml(t('market.increaseQty'))} ${escapeHtml(item.name)}">+</button>
+                    <button type="button" class="btn btn-sm btn-ghost btn-touch" style="margin-left: 8px; color: var(--danger);" data-del-prod="${escapeHtml(item.id)}" aria-label="${escapeHtml(t('app.delete'))} ${escapeHtml(item.name)}">✕</button>
                   </div>
                 </div>
               </div>
@@ -988,6 +1054,10 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
   // Event Listeners
   const rerender = () => renderMarket(container, stickyBar, { navigate, params: { listId: activeList.id } });
 
+  document.getElementById('btn-back-to-lists').addEventListener('click', () => {
+    navigate('market');
+  });
+
   document.getElementById('btn-archive-list').addEventListener('click', async () => {
     activeList.isArchived = !activeList.isArchived;
     activeList.updatedAt = Date.now();
@@ -995,8 +1065,27 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
     if (activeList.isArchived) {
       showToast(t('market.listArchived'));
     }
-    navigate('market', { listId: activeList.id });
+    rerender();
   });
+
+  const clearCartBtn = document.getElementById('btn-clear-cart');
+  if (clearCartBtn) {
+    clearCartBtn.addEventListener('click', async () => {
+      const confirmed = await confirmModal({
+        title: t('market.clearCart'),
+        message: t('market.confirmClearCart'),
+        confirmLabel: t('app.delete'),
+        cancelLabel: t('app.cancel')
+      });
+      if (!confirmed) return;
+      for (const it of allItems) {
+        if (it.inCart) await deleteRecord('products', it.id);
+      }
+      await touchList(activeList);
+      showToast(t('market.cartCleared'));
+      rerender();
+    });
+  }
 
   document.getElementById('btn-add-product').addEventListener('click', () => {
     openProductModal(activeList, null, rerender);
@@ -1004,18 +1093,12 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
 
   document.getElementById('btn-share-list').addEventListener('click', async () => {
     const text = formatListForShare(activeList, allItems);
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: activeList.title, text });
-        return;
-      } catch {
-        // Fallback al portapapeles si el usuario cancela o falla share
-      }
-    }
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      showToast(t('market.copiedToast'));
-    }
+    await shareOrCopy({
+      title: activeList.title,
+      text,
+      successToast: t('market.copiedToast'),
+      fallbackTitle: t('market.shareBtn')
+    });
   });
 
   container.querySelectorAll('[data-cat]').forEach((chip) => {
@@ -1032,6 +1115,7 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
       if (!item) return;
       item.inCart = !item.inCart;
       await putRecord('products', item);
+      await touchList(activeList);
       rerender();
     });
   });
@@ -1057,6 +1141,7 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
       const cfg = UNIT_STEPS[item.unit || 'un'] || UNIT_STEPS.un;
       item.quantity = Number((item.quantity + cfg.step).toFixed(2));
       await putRecord('products', item);
+      await touchList(activeList);
       rerender();
     });
   });
@@ -1068,6 +1153,7 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
       const cfg = UNIT_STEPS[item.unit || 'un'] || UNIT_STEPS.un;
       item.quantity = Math.max(cfg.min, Number((item.quantity - cfg.step).toFixed(2)));
       await putRecord('products', item);
+      await touchList(activeList);
       rerender();
     });
   });
@@ -1078,12 +1164,14 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
       const deletedCopy = allItems.find((it) => it.id === id);
       if (!deletedCopy) return;
       await deleteRecord('products', id);
+      await touchList(activeList);
       rerender();
       showToast(`${t('app.itemDeleted')}: ${deletedCopy.name}`, {
         durationMs: 5000,
         actionLabel: t('app.undo'),
         onAction: async () => {
           await putRecord('products', deletedCopy);
+          await touchList(activeList);
           rerender();
         }
       });

@@ -39,6 +39,56 @@ function supportsTopLayerExit() {
   return Boolean(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay());
 }
 
+function mountToastRoot(root) {
+  if (!root) return;
+  const dialog = document.getElementById('modal-root');
+  const targetParent = dialog && dialog.open ? dialog : document.body;
+
+  if (root.parentElement !== targetParent) {
+    if (typeof root.hidePopover === 'function') {
+      try {
+        if (root.matches(':popover-open')) root.hidePopover();
+      } catch {
+        // Ignorar si ya está cerrado
+      }
+    }
+    targetParent.appendChild(root);
+  }
+
+  if (typeof root.showPopover === 'function') {
+    try {
+      if (!root.matches(':popover-open')) {
+        root.showPopover();
+      }
+    } catch {
+      // Fallback en entornos sin Popover API
+    }
+  }
+}
+
+function restoreToastRootToBody() {
+  const root = document.getElementById('toast-root');
+  if (!root) return;
+  const dialog = document.getElementById('modal-root');
+  if (dialog && root.parentElement === dialog) {
+    if (typeof root.hidePopover === 'function') {
+      try {
+        if (root.matches(':popover-open')) root.hidePopover();
+      } catch {
+        // Ignorar
+      }
+    }
+    document.body.appendChild(root);
+    if (root.children.length > 0 && typeof root.showPopover === 'function') {
+      try {
+        if (!root.matches(':popover-open')) root.showPopover();
+      } catch {
+        // Ignorar
+      }
+    }
+  }
+}
+
 function ensureDialogSetup(dialog) {
   if (dialogInitialized || !dialog) return;
   dialogInitialized = true;
@@ -46,6 +96,7 @@ function ensureDialogSetup(dialog) {
   // Fallback de light-dismiss (closedby="any") para Safari y navegadores sin soporte
   if (!('closedBy' in HTMLDialogElement.prototype)) {
     const isOutside = (e) => {
+      if (e.target?.closest?.('#toast-root')) return false;
       const r = dialog.getBoundingClientRect();
       return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };
@@ -78,6 +129,7 @@ function ensureDialogSetup(dialog) {
       finish(val === 'confirm');
     }
     if (!dialog.open) {
+      restoreToastRootToBody();
       dialog.innerHTML = '';
     }
   });
@@ -96,15 +148,7 @@ export function showToast(message, options = 2800) {
   const opts = typeof options === 'number' ? { durationMs: options } : (options || {});
   const durationMs = opts.durationMs ?? 3000;
 
-  if (typeof root.showPopover === 'function') {
-    try {
-      if (!root.matches(':popover-open')) {
-        root.showPopover();
-      }
-    } catch {
-      // Fallback en entornos sin Popover API
-    }
-  }
+  mountToastRoot(root);
 
   const el = document.createElement('div');
   el.className = 'toast';
@@ -203,10 +247,12 @@ export function openModal(title, bodyHtml) {
     prevFinish(false);
   }
 
+  restoreToastRootToBody();
+
   dialog.innerHTML = `
     <div class="modal-card">
       <div class="modal-header">
-        <h1 id="modal-title" class="modal-title">${escapeHtml(title)}</h1>
+        <h2 id="modal-title" class="modal-title">${escapeHtml(title)}</h2>
         <button type="button" class="btn-icon" id="modal-close-btn" aria-label="${escapeHtml(t('app.close'))}">✕</button>
       </div>
       <div id="modal-body">${bodyHtml}</div>
@@ -215,6 +261,11 @@ export function openModal(title, bodyHtml) {
 
   if (!dialog.open && typeof dialog.showModal === 'function') {
     dialog.showModal();
+  }
+
+  const toastRoot = document.getElementById('toast-root');
+  if (toastRoot && toastRoot.children.length > 0) {
+    mountToastRoot(toastRoot);
   }
 
   const closeBtn = document.getElementById('modal-close-btn');

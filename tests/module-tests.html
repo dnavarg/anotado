@@ -21,7 +21,7 @@
     import { formatMoney, parseNumericInput, parseQuantityInput } from '../js/core/currency.js';
     import { applyTheme, getNextQuickToggleMode, getSystemTheme, getThemeMode } from '../js/core/theme.js';
     import { setDatabaseName, createId, putRecord, getById, getByIndex, deleteRecord, deleteByIndex } from '../js/core/db.js';
-    import { generateQrSvg } from '../js/core/qr.js';
+    import { generateQrMatrix, generateQrSvg } from '../js/core/qr.js';
     import {
       buildListExportPayload,
       calculateListTotals,
@@ -125,8 +125,32 @@
       const decodedLink = await decodeSharePayload(shareUrl);
       assert('Share link roundtrip conserva acentos y ítems', decodedLink.list.title === 'Súper Ñuñoa' && decodedLink.items.length === 2 && decodedLink.items[1].quantity === 1.5);
 
-      const qrSvg = generateQrSvg(shareUrl);
-      assert('QR offline genera SVG válido', typeof qrSvg === 'string' && qrSvg.startsWith('<svg') && qrSvg.includes('<path'));
+      const qrSvg = generateQrSvg(shareUrl, 'QR Test');
+      assert('QR offline genera SVG válido', typeof qrSvg === 'string' && qrSvg.startsWith('<svg') && qrSvg.includes('<path') && qrSvg.includes('aria-label="QR Test"'));
+
+      // Gate 0 / QR: Verificar bits de formato ISO 18004 y ausencia de celdas sin asignar (#23)
+      const checkQrSpec = (label, payloadText) => {
+        const qr = generateQrMatrix(payloadText);
+        assert(`QR matrix válida (${label})`, qr && qr.size >= 21);
+        const { size, matrix } = qr;
+        const hasUnset = matrix.some((row) => row.some((v) => v !== 0 && v !== 1));
+        assert(`QR sin celdas sin asignar (${label})`, !hasUnset);
+        assert(`QR módulo oscuro fijo (${label})`, matrix[size - 8][8] === 1);
+
+        const copy1 = [
+          matrix[8][0], matrix[8][1], matrix[8][2], matrix[8][3], matrix[8][4], matrix[8][5], matrix[8][7], matrix[8][8],
+          matrix[7][8], matrix[5][8], matrix[4][8], matrix[3][8], matrix[2][8], matrix[1][8], matrix[0][8]
+        ].join('');
+        const copy2 = [
+          matrix[size - 1][8], matrix[size - 2][8], matrix[size - 3][8], matrix[size - 4][8], matrix[size - 5][8], matrix[size - 6][8], matrix[size - 7][8],
+          matrix[8][size - 8], matrix[8][size - 7], matrix[8][size - 6], matrix[8][size - 5], matrix[8][size - 4], matrix[8][size - 3], matrix[8][size - 2], matrix[8][size - 1]
+        ].join('');
+        const expectedFmt = '111011111000100'; // 0x77C4 (b14..b0)
+        assert(`QR format info copia 1 ISO 18004 (${label})`, copy1 === expectedFmt);
+        assert(`QR format info copia 2 ISO 18004 (${label})`, copy2 === expectedFmt);
+      };
+      checkQrSpec('corta <= V6', 'https://dnavarg.github.io/anotado/');
+      checkQrSpec('larga >= V7', 'https://dnavarg.github.io/anotado/#import/' + 'A'.repeat(180));
 
       const filePayload = buildListExportPayload(sampleList, sampleItems);
       const parsedFile = parseListImportPayload(filePayload);

@@ -15,6 +15,7 @@ import { decodeSharePayload, importShoppingList, renderMarket } from './modules/
 
 let currentRoute = 'home';
 let currentParams = {};
+let renderSeq = 0;
 const supportsWebInstall = typeof Navigator !== 'undefined' && typeof Navigator.prototype.install === 'function';
 let deferredInstallPrompt = null;
 
@@ -211,6 +212,17 @@ function openSettingsModal() {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== 'object' || !parsed.stores) {
+        throw new Error('Invalid backup');
+      }
+      const confirmed = await confirmModal({
+        title: t('settings.importConfirmTitle'),
+        message: t('settings.importConfirmMsg'),
+        confirmLabel: t('settings.importBackup'),
+        cancelLabel: t('app.cancel'),
+        danger: true
+      });
+      if (!confirmed) return;
       await importAllData(parsed);
       showToast(t('settings.backupImported'));
       closeModal();
@@ -218,6 +230,8 @@ function openSettingsModal() {
       await renderApp();
     } catch {
       showToast(t('settings.backupError'));
+    } finally {
+      e.target.value = '';
     }
   });
 
@@ -239,7 +253,7 @@ function renderSidebar() {
     <div class="brand">
       <div class="brand-icon" aria-hidden="true">✓</div>
       <div>
-        <h1 class="brand-title">${escapeHtml(t('app.name'))}</h1>
+        <span class="brand-title">${escapeHtml(t('app.name'))}</span>
         <span class="brand-sub">${escapeHtml(t('app.tagline'))}</span>
       </div>
     </div>
@@ -292,7 +306,7 @@ async function renderTopbar() {
         <div class="brand mobile-only">
           <div class="brand-icon" aria-hidden="true">✓</div>
           <div>
-            <h1 class="brand-title">${escapeHtml(t('app.name'))}</h1>
+            <span class="brand-title">${escapeHtml(t('app.name'))}</span>
             <span class="brand-sub">${escapeHtml(t('app.tagline'))}</span>
           </div>
         </div>
@@ -348,9 +362,27 @@ async function renderShell() {
   if (toastRoot) toastRoot.setAttribute('aria-label', t('app.notificationsRegion'));
 }
 
-export async function navigate(route, params = {}) {
+function buildHashForRoute(route, params = {}) {
+  if (route === 'market') {
+    return params?.listId ? `#market/${params.listId}` : '#market';
+  }
+  if (route === 'reminders') return '#reminders';
+  if (route === 'notes') return '#notes';
+  return '#home';
+}
+
+export async function navigate(route, params = {}, { pushHistory = true } = {}) {
   currentRoute = route;
   currentParams = params;
+
+  const targetHash = buildHashForRoute(route, params);
+  if (window.history) {
+    if (pushHistory && window.location.hash !== targetHash) {
+      window.history.pushState({ route, params }, '', targetHash);
+    } else if (!pushHistory) {
+      window.history.replaceState({ route, params }, '', targetHash);
+    }
+  }
 
   const focusContent = () => {
     document.getElementById('content')?.focus({ preventScroll: true });
@@ -369,7 +401,10 @@ export async function navigate(route, params = {}) {
 }
 
 async function renderApp() {
+  const seq = ++renderSeq;
   await renderShell();
+  if (seq !== renderSeq) return;
+
   const content = document.getElementById('content');
   const stickyBar = document.getElementById('sticky-bar');
   stickyBar.classList.add('hidden');
@@ -394,6 +429,11 @@ function parseHashRoute() {
   if (marketMatch) {
     return { route: 'market', params: { listId: marketMatch[1] } };
   }
+  if (hash === '#market') return { route: 'market', params: {} };
+  if (hash === '#reminders') return { route: 'reminders', params: {} };
+  if (hash === '#notes') return { route: 'notes', params: {} };
+  if (hash === '#home') return { route: 'home', params: {} };
+
   const importMatch = hash.match(/^#import\/([A-Za-z0-9\-_]+)$/);
   if (importMatch) {
     return { route: 'import_list', params: { token: importMatch[1] } };
@@ -501,13 +541,37 @@ async function init() {
     currentParams = initialHash.params;
   }
 
+  if (window.history && (!initialHash || initialHash.route !== 'import_list')) {
+    window.history.replaceState(
+      { route: currentRoute, params: currentParams },
+      '',
+      buildHashForRoute(currentRoute, currentParams)
+    );
+  }
+
+  window.addEventListener('popstate', (event) => {
+    const parsed = parseHashRoute();
+    if (parsed?.route === 'import_list') {
+      handleImportToken(parsed.params.token);
+      return;
+    }
+    const target = event.state?.route
+      ? { route: event.state.route, params: event.state.params || {} }
+      : (parsed || { route: 'home', params: {} });
+    navigate(target.route, target.params, { pushHistory: false });
+  });
+
   window.addEventListener('hashchange', () => {
     const next = parseHashRoute();
     if (!next) return;
     if (next.route === 'import_list') {
       handleImportToken(next.params.token);
-    } else {
-      navigate(next.route, next.params);
+      return;
+    }
+    const currentHash = buildHashForRoute(currentRoute, currentParams);
+    const nextHash = buildHashForRoute(next.route, next.params);
+    if (nextHash !== currentHash) {
+      navigate(next.route, next.params, { pushHistory: false });
     }
   });
 

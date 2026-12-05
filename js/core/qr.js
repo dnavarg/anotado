@@ -263,27 +263,40 @@ function buildMatrix(version, codewords) {
   }
 
   // Format info for Level L (01) + Mask 0 (000) => 5-bit data 0b01000 => BCH + XOR 0x5412 = 0x77C4
+  // ISO/IEC 18004: b14 (MSB) en (8,0)/(size-1,8) hasta b0 (LSB) en (0,8)/(8,size-1)
   const fmtBits = 0x77c4;
-  for (let i = 0; i < 15; i++) {
-    const bit = (fmtBits >> i) & 1;
-    if (i < 6) grid[8][i] = bit;
-    else if (i < 8) grid[8][i + 1] = bit;
-    else grid[8][size - 15 + i] = bit;
+  for (let k = 0; k < 15; k++) {
+    const bit = (fmtBits >> k) & 1;
 
-    if (i < 8) grid[size - 1 - i][8] = bit;
-    else if (i < 9) grid[7][8] = bit;
-    else grid[14 - i][8] = bit;
+    // Copia 1 (superior izquierda: b14..b7 en fila 8, b6..b0 en col 8)
+    if (k >= 9) grid[8][14 - k] = bit;
+    else if (k >= 7) grid[8][15 - k] = bit;
+    else if (k === 6) grid[7][8] = bit;
+    else grid[k][8] = bit;
+
+    // Copia 2 (inferior izquierda col 8: b14..b8; superior derecha fila 8: b7..b0)
+    if (k >= 8) grid[size - 15 + k][8] = bit;
+    else grid[8][size - 1 - k] = bit;
   }
 
   return grid;
 }
 
+function escapeAttr(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
- * Genera un SVG del código QR para el texto dado, o null si excede la capacidad (V20-L).
+ * Genera la matriz binaria del código QR (para pruebas o renderizado), o null si excede V20-L.
  * @param {string} text
- * @returns {string|null}
+ * @returns {{ version: number, size: number, matrix: Int8Array[] }|null}
  */
-export function generateQrSvg(text) {
+export function generateQrMatrix(text) {
   const bytes = new TextEncoder().encode(text);
   const version = selectVersion(bytes.length);
   if (version === -1) return null;
@@ -291,7 +304,20 @@ export function generateQrSvg(text) {
   const dataCw = encodeDataCodewords(bytes, version);
   const allCw = interleaveBlocks(dataCw, version);
   const matrix = buildMatrix(version, allCw);
-  const size = matrix.length;
+  return { version, size: matrix.length, matrix };
+}
+
+/**
+ * Genera un SVG del código QR para el texto dado, o null si excede la capacidad (V20-L).
+ * @param {string} text
+ * @param {string} [ariaLabel]
+ * @returns {string|null}
+ */
+export function generateQrSvg(text, ariaLabel = 'Código QR') {
+  const generated = generateQrMatrix(text);
+  if (!generated) return null;
+
+  const { size, matrix } = generated;
   const quiet = 4;
   const total = size + quiet * 2;
 
@@ -304,5 +330,5 @@ export function generateQrSvg(text) {
     }
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="QR Code" style="width: 100%; max-width: 220px; height: auto; display: block; margin: 0 auto; background: #ffffff; border-radius: 12px;"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${pathData}" fill="#0f172a"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="${escapeAttr(ariaLabel)}" style="width: 100%; max-width: 220px; height: auto; display: block; margin: 0 auto; background: #ffffff; border-radius: 12px;"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${pathData}" fill="#0f172a"/></svg>`;
 }

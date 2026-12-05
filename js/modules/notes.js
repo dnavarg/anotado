@@ -238,7 +238,15 @@ function renderNotesList(listContainer, notes, { navigate, onReload }) {
         cancelLabel: t('app.cancel')
       });
       if (!confirmed) return;
-      await deleteRecord('notes', btn.getAttribute('data-del-note'));
+      const noteId = btn.getAttribute('data-del-note');
+      const reminders = await getAll('reminders');
+      for (const rem of reminders) {
+        if (rem.linkedNoteId === noteId) {
+          rem.linkedNoteId = null;
+          await putRecord('reminders', rem);
+        }
+      }
+      await deleteRecord('notes', noteId);
       onReload();
     });
   });
@@ -254,7 +262,7 @@ export async function renderNotes(container, { navigate }) {
     <section>
       <div class="toolbar">
         <div>
-          <h2 style="margin: 0; font-size: 1.4rem; font-weight: 900;">📝 ${escapeHtml(t('notes.title'))}</h2>
+          <h1 style="margin: 0; font-size: 1.4rem; font-weight: 900;">📝 ${escapeHtml(t('notes.title'))}</h1>
           <span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('notes.subtitle'))}</span>
         </div>
         <button type="button" id="btn-new-note" class="btn btn-amber">
@@ -264,6 +272,7 @@ export async function renderNotes(container, { navigate }) {
 
       <div class="field">
         <input id="notes-search" class="input" type="search"
+          aria-label="${escapeHtml(t('app.search'))}"
           placeholder="${escapeHtml(t('app.search'))}"
           value="${escapeHtml(searchTerm)}" />
       </div>

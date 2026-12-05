@@ -4,9 +4,10 @@
  */
 
 import { getAll, getById, getByIndex } from '../core/db.js';
-import { t, getLanguage } from '../core/i18n.js';
+import { t } from '../core/i18n.js';
 import { formatMoney, getDefaultCurrency } from '../core/currency.js';
 import { escapeHtml } from '../core/ui.js';
+import { calculateListTotals } from './market.js';
 
 /**
  * Renderiza la pantalla principal en el contenedor dado.
@@ -31,7 +32,9 @@ export async function renderHome(container, { navigate }) {
   }
 
   const listCurrency = activeList?.currency || getDefaultCurrency();
-  const listTotal = activeItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+  const listTotal = activeList
+    ? calculateListTotals(activeItems, activeList.budgetLimit, listCurrency).totalEstimated
+    : 0;
 
   const pendingReminders = reminders
     .filter((r) => !r.isCompleted)
@@ -54,9 +57,9 @@ export async function renderHome(container, { navigate }) {
       <p style="color: var(--text-muted); font-weight: 700; margin: 0 0 4px;">
         ${escapeHtml(t('home.greeting'))}
       </p>
-      <h2 style="font-size: 1.5rem; font-weight: 900; margin: 0 0 16px;">
+      <h1 style="font-size: 1.5rem; font-weight: 900; margin: 0 0 16px;">
         ${escapeHtml(t('home.prompt'))}
-      </h2>
+      </h1>
 
       <div class="hub-grid">
         <!-- Tarjeta 1: Supermercado -->
