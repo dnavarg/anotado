@@ -23,14 +23,17 @@
     import { setDatabaseName, createId, putRecord, getById, getByIndex, deleteRecord, deleteByIndex } from '../js/core/db.js';
     import { generateQrMatrix, generateQrSvg } from '../js/core/qr.js';
     import {
+      buildCompletedSummary,
       buildListExportPayload,
       calculateListTotals,
       decodeSharePayload,
       encodeListToShareLink,
       formatListForShare,
       importShoppingList,
-      parseListImportPayload
+      parseListImportPayload,
+      parseLocalDateToNoonMs
     } from '../js/modules/market.js';
+    import { buildPurchaseReport, formatReportForShare } from '../js/modules/reports.js';
 
     setDatabaseName('AnotadoDB_test');
 
@@ -161,6 +164,86 @@
       assert('importShoppingList persiste lista e ítems en DB aislada', importedProducts.length === 2);
       await deleteByIndex('products', 'listId', importedList.id);
       await deleteRecord('shopping_lists', importedList.id);
+
+      // Gate 5: Cierre de compra y Reportes por año, mes y categoría
+      const snapChecked = buildCompletedSummary([
+        { name: 'Leche', category: 'Lácteos', quantity: 2, unitPrice: 1200, inCart: true },
+        { name: 'Snack', category: 'Abarrotes', quantity: 1, unitPrice: 3000, inCart: false }
+      ], 5000, 'CLP', true);
+      assert('buildCompletedSummary contabiliza solo ítems en el carro cuando hay marcados', snapChecked.totalSpent === 2400 && snapChecked.boughtCount === 1 && snapChecked.byCategory['Lácteos'].spent === 2400 && !snapChecked.byCategory['Abarrotes']);
+
+      const snapFallback = buildCompletedSummary([
+        { name: 'Pan', category: 'Panadería', quantity: 1, unitPrice: 1800, inCart: false }
+      ], 2000, 'CLP', true);
+      assert('buildCompletedSummary usa todos los ítems si no hay ninguno marcado', snapFallback.totalSpent === 1800 && snapFallback.boughtCount === 1);
+
+      const repLists = [
+        {
+          id: 'l1',
+          title: 'Súper Enero',
+          currency: 'CLP',
+          budgetLimit: 10000,
+          isArchived: true,
+          completedDate: '2026-01-15',
+          completedAt: parseLocalDateToNoonMs('2026-01-15'),
+          completedSummary: {
+            totalSpent: 8000,
+            budgetLimit: 10000,
+            boughtCount: 2,
+            totalItemsCount: 2,
+            byCategory: { Lácteos: { spent: 5000, count: 1 }, Abarrotes: { spent: 3000, count: 1 } }
+          }
+        },
+        {
+          id: 'l2',
+          title: 'Súper Febrero',
+          currency: 'CLP',
+          budgetLimit: 5000,
+          isArchived: true,
+          completedDate: '2026-02-10',
+          completedAt: parseLocalDateToNoonMs('2026-02-10'),
+          completedSummary: {
+            totalSpent: 6000,
+            budgetLimit: 5000,
+            boughtCount: 1,
+            totalItemsCount: 1,
+            byCategory: { Carnes: { spent: 6000, count: 1 } }
+          }
+        },
+        {
+          id: 'l3',
+          title: 'Legacy 2025',
+          currency: 'CLP',
+          budgetLimit: 4000,
+          isArchived: true,
+          updatedAt: new Date(2025, 10, 5, 12, 0, 0).getTime()
+        },
+        {
+          id: 'l4',
+          title: 'Lista USD',
+          currency: 'USD',
+          budgetLimit: 50,
+          isArchived: true,
+          completedDate: '2026-01-20',
+          completedSummary: { totalSpent: 40, budgetLimit: 50, boughtCount: 1, totalItemsCount: 1, byCategory: { Otros: { spent: 40, count: 1 } } }
+        }
+      ];
+      const repProducts = [
+        { id: 'p3', listId: 'l3', name: 'Detergente', category: 'Limpieza', quantity: 1, unitPrice: 3500, inCart: true }
+      ];
+
+      const yearReport = buildPurchaseReport(repLists, repProducts, { year: 2026, month: 'ALL', currency: 'CLP' });
+      assert('buildPurchaseReport agrega año completo (gastado vs presupuestado)', yearReport.totalSpent === 14000 && yearReport.totalBudgeted === 15000 && yearReport.budgetDiff === 1000 && yearReport.monthlyRows.length === 2);
+      assert('buildPurchaseReport ordena categorías por gasto descendente', yearReport.categories[0].category === 'Carnes' && yearReport.categories[0].spent === 6000 && yearReport.categories.length === 3);
+
+      const febReport = buildPurchaseReport(repLists, repProducts, { year: 2026, month: 2, currency: 'CLP' });
+      assert('buildPurchaseReport filtra por mes y detecta exceso', febReport.totalSpent === 6000 && febReport.isExceeded === true && febReport.budgetDiff === -1000);
+
+      const legacyReport = buildPurchaseReport(repLists, repProducts, { year: 2025, month: 'ALL', currency: 'CLP' });
+      assert('buildPurchaseReport soporta listas archivadas previas sin snapshot', legacyReport.totalSpent === 3500 && legacyReport.categories[0].category === 'Limpieza');
+
+      const shareReportText = formatReportForShare(yearReport, '2026');
+      assert('formatReportForShare incluye totales y categorías', shareReportText.includes('2026') && shareReportText.includes('Carnes'));
 
       const passed = results.filter((r) => r.ok).length;
       const root = document.getElementById('results');

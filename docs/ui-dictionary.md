@@ -28,17 +28,20 @@ flowchart TD
     subgraph Modules["Capa Módulos (Pantallas)"]
         HOME["home.js - Menú Principal"]:::module
         MKT["market.js - Mis Listas y Góndola"]:::module
+        REP["reports.js - Reportes de Compras"]:::module
         REM["reminders.js - Recordatorios y .ics"]:::module
         NOTE["notes.js - Notas y Checklists"]:::module
     end
 
     APP -->|"renderHome()"| HOME
     APP -->|"renderMarket()"| MKT
+    APP -->|"renderReports()"| REP
     APP -->|"renderReminders()"| REM
     APP -->|"renderNotes()"| NOTE
 
     HOME -->|"usa servicios"| Core
     MKT -->|"usa servicios"| Core
+    REP -->|"usa servicios"| Core
     REM -->|"usa servicios"| Core
     NOTE -->|"usa servicios"| Core
 
@@ -46,7 +49,7 @@ flowchart TD
     REM -.->|"Abrir Lista vinculada"| MKT
 
     linkStyle default stroke:#7C8DA4,stroke-width:2px
-    linkStyle 9,10 stroke:#6366F1,stroke-width:2px,stroke-dasharray:4 2
+    linkStyle 11,12 stroke:#6366F1,stroke-width:2px,stroke-dasharray:4 2
 ```
 
 ---

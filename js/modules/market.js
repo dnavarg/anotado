@@ -27,7 +27,7 @@ async function touchList(list) {
   await putRecord('shopping_lists', list);
 }
 
-async function shareOrCopy({ title, text, url, successToast, fallbackTitle }) {
+export async function shareOrCopy({ title, text, url, successToast, fallbackTitle }) {
   if (navigator.share) {
     try {
       await navigator.share(url ? { title, text, url } : { title, text });
@@ -110,6 +110,163 @@ export function calculateListTotals(items, budgetLimit = 0, currencyCode = getDe
     isExceeded,
     progressPct
   };
+}
+
+/**
+ * Convierte un timestamp en fecha local YYYY-MM-DD para <input type="date">.
+ */
+export function toLocalDateInputValue(ms = Date.now()) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * Convierte YYYY-MM-DD a mediodía local en ms para evitar desfases de zona horaria.
+ */
+export function parseLocalDateToNoonMs(dateStr) {
+  const m = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return Date.now();
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0).getTime();
+}
+
+/**
+ * Construye el resumen congelado de una compra cerrada (gastado real vs presupuesto y desglose por categoría).
+ */
+export function buildCompletedSummary(items, budgetLimit = 0, currencyCode = getDefaultCurrency(), onlyChecked = true) {
+  const listItems = Array.isArray(items) ? items : [];
+  const decimals = CURRENCIES[currencyCode]?.decimals ?? 2;
+  const factor = Math.pow(10, decimals);
+
+  const hasChecked = listItems.some((it) => it.inCart);
+  const purchased = onlyChecked && hasChecked ? listItems.filter((it) => it.inCart) : listItems;
+
+  let totalMinor = 0;
+  const catAccum = new Map();
+
+  for (const item of purchased) {
+    const qty = Number(item.quantity) || 0;
+    const priceMinor = Math.round((Number(item.unitPrice) || 0) * factor);
+    const subMinor = Math.round(qty * priceMinor);
+    totalMinor += subMinor;
+
+    const cat = CATEGORY_KEYS.includes(item.category) ? item.category : 'Otros';
+    const prev = catAccum.get(cat) || { minor: 0, count: 0 };
+    prev.minor += subMinor;
+    prev.count += 1;
+    catAccum.set(cat, prev);
+  }
+
+  const byCategory = {};
+  for (const [cat, val] of catAccum.entries()) {
+    byCategory[cat] = {
+      spent: val.minor / factor,
+      count: val.count
+    };
+  }
+
+  return {
+    totalSpent: totalMinor / factor,
+    budgetLimit: Number(budgetLimit) || 0,
+    boughtCount: purchased.length,
+    totalItemsCount: listItems.length,
+    byCategory
+  };
+}
+
+function formatPurchaseDateLabel(list) {
+  const ms = list.completedDate
+    ? parseLocalDateToNoonMs(list.completedDate)
+    : (list.completedAt || list.updatedAt || list.createdAt);
+  if (!ms) return '';
+  return new Date(ms).toLocaleDateString(t('app.localeCode'), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+function openFinishPurchaseModal(list, allItems, onConfirmed) {
+  const inCartCount = allItems.filter((it) => it.inCart).length;
+  const defaultDate = list.completedDate || toLocalDateInputValue();
+
+  const renderPreview = (onlyChecked) => {
+    const summary = buildCompletedSummary(allItems, list.budgetLimit, list.currency, onlyChecked);
+    return `
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px;">
+        <span style="font-size: 0.9rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(t('market.spentLabel'))}:</span>
+        <strong class="mono-num" style="font-size: 1.2rem; color: var(--primary);">${escapeHtml(formatMoney(summary.totalSpent, list.currency))}</strong>
+      </div>
+      ${summary.budgetLimit > 0 ? `
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px;">
+          <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(t('market.budgetLabel'))}:</span>
+          <strong class="mono-num">${escapeHtml(formatMoney(summary.budgetLimit, list.currency))}</strong>
+        </div>
+      ` : ''}
+      <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">
+        ${summary.boughtCount} / ${summary.totalItemsCount} ${escapeHtml(t('market.boughtItemsCount'))}
+      </div>
+    `;
+  };
+
+  const html = `
+    <form id="finish-purchase-form">
+      <div class="field">
+        <label for="finish-date">${escapeHtml(t('market.purchaseDateLabel'))}</label>
+        <input id="finish-date" class="input" type="date" required value="${escapeHtml(defaultDate)}" />
+      </div>
+
+      ${inCartCount > 0 ? `
+        <label class="switch-row" style="margin-bottom: 14px;">
+          <span style="font-weight: 700; font-size: 0.92rem;">${escapeHtml(t('market.onlyCheckedLabel'))}</span>
+          <input id="finish-only-checked" type="checkbox" checked />
+        </label>
+      ` : `
+        <div class="card" style="margin-bottom: 14px; background-color: var(--surface-subtle); font-size: 0.85rem; color: var(--text-muted);">
+          ${escapeHtml(t('market.noCheckedHint'))}
+        </div>
+      `}
+
+      <div id="finish-preview-box" class="card" style="background-color: var(--surface-subtle); margin-bottom: 16px;">
+        ${renderPreview(true)}
+      </div>
+
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button type="button" class="btn btn-ghost" id="finish-cancel">${escapeHtml(t('app.cancel'))}</button>
+        <button type="submit" class="btn btn-primary">✓ ${escapeHtml(t('market.finishConfirmBtn'))}</button>
+      </div>
+    </form>
+  `;
+
+  openModal(t('market.finishModalTitle'), html);
+
+  const onlyCheckedInput = document.getElementById('finish-only-checked');
+  const previewBox = document.getElementById('finish-preview-box');
+  if (onlyCheckedInput && previewBox) {
+    onlyCheckedInput.addEventListener('change', () => {
+      previewBox.innerHTML = renderPreview(onlyCheckedInput.checked);
+    });
+  }
+
+  document.getElementById('finish-cancel').addEventListener('click', () => closeModal());
+
+  document.getElementById('finish-purchase-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dateVal = document.getElementById('finish-date').value || toLocalDateInputValue();
+    const onlyChecked = onlyCheckedInput ? onlyCheckedInput.checked : false;
+    const summary = buildCompletedSummary(allItems, list.budgetLimit, list.currency, onlyChecked);
+
+    list.isArchived = true;
+    list.completedDate = dateVal;
+    list.completedAt = parseLocalDateToNoonMs(dateVal);
+    list.completedSummary = summary;
+    list.updatedAt = Date.now();
+
+    await putRecord('shopping_lists', list);
+    closeModal();
+    showToast(t('market.listArchived'));
+    onConfirmed();
+  });
 }
 
 /**
@@ -766,6 +923,9 @@ async function renderListsManager(container, stickyBar, { navigate }) {
           <button type="button" id="btn-mgr-import-list" class="btn btn-ghost">
             📥 ${escapeHtml(t('market.importBtn'))}
           </button>
+          <button type="button" id="btn-mgr-reports" class="btn btn-ghost">
+            📊 ${escapeHtml(t('market.reportsBtn'))}
+          </button>
         </div>
       </div>
 
@@ -779,12 +939,16 @@ async function renderListsManager(container, stickyBar, { navigate }) {
           ${sorted.map((list) => {
             const items = productsByList.get(list.id) || [];
             const totals = calculateListTotals(items, list.budgetLimit, list.currency);
+            const spentValue = list.isArchived
+              ? (list.completedSummary?.totalSpent ?? (totals.inCartCount > 0 ? totals.totalInCart : totals.totalEstimated))
+              : totals.totalEstimated;
+            const purchasedDateText = list.isArchived ? formatPurchaseDateLabel(list) : '';
             return `
-              <article class="card" style="${list.isArchived ? 'opacity: 0.72;' : ''}">
+              <article class="card" style="${list.isArchived ? 'opacity: 0.78;' : ''}">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <div style="display: flex; align-items: center; gap: 8px;">
+                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <span class="badge badge-green" style="font-family: monospace;">${escapeHtml(list.currency)}</span>
-                    ${list.isArchived ? `<span class="badge badge-amber">📦 ${escapeHtml(t('market.archivedBadge'))}</span>` : ''}
+                    ${list.isArchived ? `<span class="badge badge-amber">📦 ${escapeHtml(t('market.archivedBadge'))}${purchasedDateText ? ` · ${escapeHtml(purchasedDateText)}` : ''}</span>` : ''}
                   </div>
                   <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">
                     ${items.length} ${escapeHtml(t('home.itemsOnList'))}
@@ -797,8 +961,8 @@ async function renderListsManager(container, stickyBar, { navigate }) {
 
                 <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.9rem; margin-bottom: 14px;">
                   <span>
-                    <span style="color: var(--text-muted);">${escapeHtml(t('market.totalProjected'))}:</span>
-                    <strong class="mono-num" style="color: var(--primary);">${escapeHtml(formatMoney(totals.totalEstimated, list.currency))}</strong>
+                    <span style="color: var(--text-muted);">${escapeHtml(list.isArchived ? t('market.spentLabel') : t('market.totalProjected'))}:</span>
+                    <strong class="mono-num" style="color: var(--primary);">${escapeHtml(formatMoney(spentValue, list.currency))}</strong>
                   </span>
                   ${totals.hasBudget ? `
                     <span>
@@ -842,6 +1006,10 @@ async function renderListsManager(container, stickyBar, { navigate }) {
     openImportListModal((created) => {
       navigate('market', { listId: created.id });
     });
+  });
+
+  document.getElementById('btn-mgr-reports').addEventListener('click', () => {
+    navigate('reports');
   });
 
   container.querySelectorAll('[data-open-market-list]').forEach((btn) => {
@@ -933,7 +1101,7 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
 
       ${activeList.isArchived ? `
         <div class="card" style="margin-bottom: 12px; background-color: var(--amber-soft); color: var(--amber-soft-text); border-color: var(--amber); font-size: 0.9rem; font-weight: 700;">
-          📦 ${escapeHtml(t('market.archivedBadge'))} — ${escapeHtml(activeList.title)}
+          📦 ${escapeHtml(t('market.archivedBadge'))} — ${escapeHtml(activeList.title)}${formatPurchaseDateLabel(activeList) ? ` · 📅 ${escapeHtml(t('market.purchasedOn'))} ${escapeHtml(formatPurchaseDateLabel(activeList))}` : ''}
         </div>
       ` : ''}
 
@@ -1059,12 +1227,16 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
   });
 
   document.getElementById('btn-archive-list').addEventListener('click', async () => {
-    activeList.isArchived = !activeList.isArchived;
+    if (!activeList.isArchived) {
+      openFinishPurchaseModal(activeList, allItems, rerender);
+      return;
+    }
+    activeList.isArchived = false;
+    activeList.completedAt = null;
+    activeList.completedDate = null;
+    activeList.completedSummary = null;
     activeList.updatedAt = Date.now();
     await putRecord('shopping_lists', activeList);
-    if (activeList.isArchived) {
-      showToast(t('market.listArchived'));
-    }
     rerender();
   });
 

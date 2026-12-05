@@ -12,6 +12,7 @@ import { renderHome } from './modules/home.js';
 import { checkDueReminders, renderReminders } from './modules/reminders.js';
 import { renderNotes } from './modules/notes.js';
 import { decodeSharePayload, importShoppingList, renderMarket } from './modules/market.js';
+import { renderReports } from './modules/reports.js';
 
 let currentRoute = 'home';
 let currentParams = {};
@@ -245,6 +246,7 @@ function renderSidebar() {
   const items = [
     { key: 'home', emoji: '🏠', label: t('app.backToMenu') },
     { key: 'market', emoji: '🛒', label: t('home.marketTitle') },
+    { key: 'reports', emoji: '📊', label: t('market.reportsBtn') },
     { key: 'reminders', emoji: '⏰', label: t('home.remindersTitle') },
     { key: 'notes', emoji: '📝', label: t('home.notesTitle') }
   ];
@@ -366,6 +368,7 @@ function buildHashForRoute(route, params = {}) {
   if (route === 'market') {
     return params?.listId ? `#market/${params.listId}` : '#market';
   }
+  if (route === 'reports') return '#reports';
   if (route === 'reminders') return '#reminders';
   if (route === 'notes') return '#notes';
   return '#home';
@@ -414,6 +417,8 @@ async function renderApp() {
 
   if (currentRoute === 'market') {
     await renderMarket(content, stickyBar, context);
+  } else if (currentRoute === 'reports') {
+    await renderReports(content, context);
   } else if (currentRoute === 'reminders') {
     await renderReminders(content, context);
   } else if (currentRoute === 'notes') {
@@ -430,6 +435,7 @@ function parseHashRoute() {
     return { route: 'market', params: { listId: marketMatch[1] } };
   }
   if (hash === '#market') return { route: 'market', params: {} };
+  if (hash === '#reports') return { route: 'reports', params: {} };
   if (hash === '#reminders') return { route: 'reminders', params: {} };
   if (hash === '#notes') return { route: 'notes', params: {} };
   if (hash === '#home') return { route: 'home', params: {} };

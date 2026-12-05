@@ -1,4 +1,4 @@
-const CACHE_NAME = 'anotado-v2.1.1';
+const CACHE_NAME = 'anotado-v2.2.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -20,7 +20,8 @@ const ASSETS_TO_CACHE = [
   './js/modules/home.js',
   './js/modules/reminders.js',
   './js/modules/notes.js',
-  './js/modules/market.js'
+  './js/modules/market.js',
+  './js/modules/reports.js'
 ];
 
 self.addEventListener('install', (event) => {
