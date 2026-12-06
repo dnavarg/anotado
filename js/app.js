@@ -8,6 +8,7 @@ import { detectBrowserLanguage, getLanguage, setLanguage, t } from './core/i18n.
 import { CURRENCIES, getDefaultCurrency, setDefaultCurrency } from './core/currency.js';
 import { applyTheme, getNextQuickToggleMode, getSystemTheme, getThemeMode, initThemeListener, isDarkActive } from './core/theme.js';
 import { closeModal, confirmModal, escapeHtml, initFormValidationSync, openModal, showToast } from './core/ui.js';
+import { renderIcon } from './core/icons.js';
 import { renderHome } from './modules/home.js';
 import { checkDueReminders, renderReminders } from './modules/reminders.js';
 import { renderNotes } from './modules/notes.js';
@@ -102,10 +103,10 @@ function openSettingsModal() {
       </p>
       <div class="grid-2">
         <button type="button" id="btn-export-backup" class="btn btn-sm btn-ghost">
-          📤 ${escapeHtml(t('settings.exportBackup'))}
+          ${renderIcon('export', 'sm')} <span>${escapeHtml(t('settings.exportBackup'))}</span>
         </button>
         <button type="button" id="btn-import-backup" class="btn btn-sm btn-ghost">
-          📥 ${escapeHtml(t('settings.importBackup'))}
+          ${renderIcon('import', 'sm')} <span>${escapeHtml(t('settings.importBackup'))}</span>
         </button>
         <input id="input-import-file" type="file" accept="application/json" class="hidden" />
       </div>
@@ -115,7 +116,7 @@ function openSettingsModal() {
       <div class="field">
         <label>${escapeHtml(t('settings.installLabel'))}</label>
         <button type="button" id="btn-install-app" class="btn btn-primary">
-          📲 ${escapeHtml(t('settings.installBtn'))}
+          ${renderIcon('brand', 'sm')} <span>${escapeHtml(t('settings.installBtn'))}</span>
         </button>
       </div>
     ` : ''}
@@ -131,7 +132,7 @@ function openSettingsModal() {
     </div>
   `;
 
-  openModal(t('settings.title'), html);
+  openModal(t('settings.title'), html, { icon: 'settings' });
 
   const installBtn = document.getElementById('btn-install-app');
   if (installBtn) {
@@ -219,8 +220,10 @@ function openSettingsModal() {
         <p style="margin: 0; color: var(--text-muted); font-size: 0.95rem;">
           ${escapeHtml(t('settings.importModeDesc'))}
         </p>
-        <div class="card" style="background-color: var(--surface-subtle); font-size: 0.85rem; font-weight: 700;">
-          🛒 ${listsCount} · ⏰ ${remCount} · 📝 ${notesCount}
+        <div class="card" style="background-color: var(--surface-subtle); font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+          <span class="inline-with-icon">${renderIcon('market', 'sm')} ${listsCount}</span>
+          <span class="inline-with-icon">${renderIcon('reminders', 'sm')} ${remCount}</span>
+          <span class="inline-with-icon">${renderIcon('notes', 'sm')} ${notesCount}</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
           <button type="button" id="btn-backup-merge" class="btn btn-primary" style="width: 100%;">
@@ -236,7 +239,7 @@ function openSettingsModal() {
       </div>
     `;
 
-    openModal(t('settings.importModeTitle'), modalHtml);
+    openModal(t('settings.importModeTitle'), modalHtml, { icon: 'import' });
 
     const runImport = async (mode, toastKey) => {
       try {
@@ -281,16 +284,16 @@ function renderSidebar() {
   if (!sidebar) return;
 
   const items = [
-    { key: 'home', emoji: '🏠', label: t('app.backToMenu') },
-    { key: 'market', emoji: '🛒', label: t('home.marketTitle') },
-    { key: 'reports', emoji: '📊', label: t('market.reportsBtn') },
-    { key: 'reminders', emoji: '⏰', label: t('home.remindersTitle') },
-    { key: 'notes', emoji: '📝', label: t('home.notesTitle') }
+    { key: 'home', iconHtml: '🏠', label: t('app.backToMenu') },
+    { key: 'market', iconHtml: renderIcon('market', 'md'), label: t('home.marketTitle') },
+    { key: 'reports', iconHtml: renderIcon('reports', 'md'), label: t('market.reportsBtn') },
+    { key: 'reminders', iconHtml: renderIcon('reminders', 'md'), label: t('home.remindersTitle') },
+    { key: 'notes', iconHtml: renderIcon('notes', 'md'), label: t('home.notesTitle') }
   ];
 
   sidebar.innerHTML = `
     <div class="brand">
-      <div class="brand-icon" aria-hidden="true">✓</div>
+      <div class="brand-icon" aria-hidden="true">${renderIcon('brand', 'lg')}</div>
       <div>
         <span class="brand-title">${escapeHtml(t('app.name'))}</span>
         <span class="brand-sub">${escapeHtml(t('app.tagline'))}</span>
@@ -300,7 +303,7 @@ function renderSidebar() {
     <nav class="nav-list">
       ${items.map((it) => `
         <button type="button" class="nav-item ${currentRoute === it.key ? 'active' : ''}" data-side-nav="${it.key}">
-          <span class="nav-emoji" aria-hidden="true">${it.emoji}</span>
+          <span class="nav-emoji" aria-hidden="true">${it.iconHtml}</span>
           <span>${escapeHtml(it.label)}</span>
         </button>
       `).join('')}
@@ -308,7 +311,7 @@ function renderSidebar() {
 
     <div style="margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px;">
       <button type="button" id="side-settings-btn" class="btn btn-ghost" style="width: 100%; justify-content: flex-start;">
-        ⚙️ ${escapeHtml(t('app.settings'))}
+        ${renderIcon('settings', 'sm')} <span>${escapeHtml(t('app.settings'))}</span>
       </button>
     </div>
   `;
@@ -343,7 +346,7 @@ async function renderTopbar() {
         </button>
       ` : `
         <div class="brand mobile-only">
-          <div class="brand-icon" aria-hidden="true">✓</div>
+          <div class="brand-icon" aria-hidden="true">${renderIcon('brand', 'lg')}</div>
           <div>
             <span class="brand-title">${escapeHtml(t('app.name'))}</span>
             <span class="brand-sub">${escapeHtml(t('app.tagline'))}</span>
@@ -369,7 +372,7 @@ async function renderTopbar() {
         ${isDarkActive() ? '☀️' : '🌙'}
       </button>
       <button type="button" id="top-settings-btn" class="btn-icon mobile-only" aria-label="${escapeHtml(t('app.settings'))}">
-        ⚙️
+        ${renderIcon('settings', 'md')}
       </button>
     </div>
   `;

@@ -382,18 +382,122 @@ button, input, select, textarea {
 }
 
 .brand-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background-color: var(--primary-bright);
-  color: #06281e;
-  display: flex;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
-  font-size: 20px;
   flex-shrink: 0;
-  box-shadow: var(--shadow);
+}
+
+.brand-icon .app-icon {
+  width: 40px;
+  height: 40px;
+}
+
+/* Vector SVG Icon System */
+.app-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.icon-sm {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-md {
+  width: 26px;
+  height: 26px;
+}
+
+.icon-lg {
+  width: 42px;
+  height: 42px;
+}
+
+.heading-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.inline-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.select-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.select-with-icon .select {
+  flex: 1;
+  min-width: 0;
+}
+
+.select-icon-preview {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1.2rem;
+}
+
+/* Mantener trazos #1E293B nítidos sobre botones de color sólido */
+:is(.btn-primary, .btn-blue, .btn-amber, .btn-danger, .nav-item.active, .chip.active) .app-icon:not(.app-icon-brand) {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-radius: 6px;
+  padding: 2px;
+}
+
+/* Contraste garantizado en Modo Oscuro (píldora clara suave detrás de trazos #1E293B) */
+[data-theme="dark"] .app-icon:not(.app-icon-brand) {
+  background-color: rgba(241, 245, 249, 0.92);
+  border-radius: 7px;
+  padding: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] .hub-icon .app-icon {
+  background-color: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+[data-theme="dark"] .hub-icon-green {
+  background-color: #dcfce7;
+}
+
+[data-theme="dark"] .hub-icon-blue {
+  background-color: #dbeafe;
+}
+
+[data-theme="dark"] .hub-icon-amber {
+  background-color: #fef3c7;
+}
+
+[data-theme="dark"] .app-icon-brand {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+}
+
+[data-theme="dark"] .empty-state .app-icon {
+  padding: 6px;
+  border-radius: 14px;
 }
 
 .brand-title {
@@ -523,7 +627,13 @@ button, input, select, textarea {
 }
 
 .nav-item .nav-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
   font-size: 1.35rem;
+  flex-shrink: 0;
 }
 
 /* Home Hub Cards */
@@ -650,6 +760,9 @@ button, input, select, textarea {
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -986,6 +1099,9 @@ dialog.modal-dialog[open]:where(:not([data-closing])) {
 }
 
 .modal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 1.15rem;
   font-weight: 800;
   margin: 0;

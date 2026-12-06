@@ -7,13 +7,19 @@ import { createId, deleteRecord, getAll, getById, putRecord } from '../core/db.j
 import { t } from '../core/i18n.js';
 import { formatMoney, getDefaultCurrency, parseNumericInput } from '../core/currency.js';
 import { closeModal, confirmModal, escapeHtml, openModal, showToast } from '../core/ui.js';
+import { renderIcon } from '../core/icons.js';
 
 const CATEGORY_META = {
-  shopping: { icon: '🛒', badgeClass: 'badge-green' },
-  health: { icon: '🏥', badgeClass: 'badge-blue' },
-  bills: { icon: '💳', badgeClass: 'badge-amber' },
-  general: { icon: '📌', badgeClass: 'badge-blue' }
+  shopping: { iconName: 'catFood', emoji: '🛒', badgeClass: 'badge-green' },
+  health: { iconName: 'catHealth', emoji: '🏥', badgeClass: 'badge-blue' },
+  bills: { iconName: 'catBills', emoji: '💳', badgeClass: 'badge-amber' },
+  general: { iconName: null, emoji: '📌', badgeClass: 'badge-blue' }
 };
+
+function renderReminderCategoryIcon(category, size = 'sm') {
+  const meta = CATEGORY_META[category] || CATEGORY_META.general;
+  return meta.iconName ? renderIcon(meta.iconName, size) : meta.emoji;
+}
 
 function toLocalDateTimeInput(isoOrMs) {
   const date = isoOrMs ? new Date(isoOrMs) : new Date(Date.now() + 3600 * 1000);
@@ -47,12 +53,15 @@ export async function openReminderModal({ reminder = null, prefillTitle = '', li
 
         <div class="field">
           <label for="rem-cat">${escapeHtml(t('reminders.categoryLabel'))}</label>
-          <select id="rem-cat" class="select">
-            <option value="shopping" ${selectedCat === 'shopping' ? 'selected' : ''}>🛒 ${escapeHtml(t('reminders.categories.shopping'))}</option>
-            <option value="health" ${selectedCat === 'health' ? 'selected' : ''}>🏥 ${escapeHtml(t('reminders.categories.health'))}</option>
-            <option value="bills" ${selectedCat === 'bills' ? 'selected' : ''}>💳 ${escapeHtml(t('reminders.categories.bills'))}</option>
-            <option value="general" ${selectedCat === 'general' ? 'selected' : ''}>📌 ${escapeHtml(t('reminders.categories.general'))}</option>
-          </select>
+          <div class="select-with-icon">
+            <span id="rem-cat-icon-preview" class="select-icon-preview" aria-hidden="true">${renderReminderCategoryIcon(selectedCat, 'md')}</span>
+            <select id="rem-cat" class="select">
+              <option value="shopping" ${selectedCat === 'shopping' ? 'selected' : ''}>${escapeHtml(t('reminders.categories.shopping'))}</option>
+              <option value="health" ${selectedCat === 'health' ? 'selected' : ''}>${escapeHtml(t('reminders.categories.health'))}</option>
+              <option value="bills" ${selectedCat === 'bills' ? 'selected' : ''}>${escapeHtml(t('reminders.categories.bills'))}</option>
+              <option value="general" ${selectedCat === 'general' ? 'selected' : ''}>${escapeHtml(t('reminders.categories.general'))}</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -60,7 +69,7 @@ export async function openReminderModal({ reminder = null, prefillTitle = '', li
       <div id="smart-link-section" class="smart-link-box ${selectedCat === 'shopping' && !reminder?.linkedShoppingListId ? '' : 'hidden'}">
         <label class="switch-row">
           <div>
-            <div style="font-weight: 800; font-size: 0.95rem;">🛒 ${escapeHtml(t('reminders.smartLinkTitle'))}</div>
+            <div class="inline-with-icon" style="font-weight: 800; font-size: 0.95rem;">${renderIcon('market', 'sm')} <span>${escapeHtml(t('reminders.smartLinkTitle'))}</span></div>
             <div style="font-size: 0.8rem; opacity: 0.9; margin-top: 2px;">${escapeHtml(t('reminders.smartLinkHint'))}</div>
           </div>
           <input id="rem-link-list" type="checkbox" checked />
@@ -78,9 +87,10 @@ export async function openReminderModal({ reminder = null, prefillTitle = '', li
     </form>
   `;
 
-  openModal(isEdit ? t('reminders.editReminder') : t('reminders.newReminder'), html);
+  openModal(isEdit ? t('reminders.editReminder') : t('reminders.newReminder'), html, { icon: 'reminders' });
 
   const catSelect = document.getElementById('rem-cat');
+  const catPreview = document.getElementById('rem-cat-icon-preview');
   const smartBox = document.getElementById('smart-link-section');
   const linkCheck = document.getElementById('rem-link-list');
   const budgetWrap = document.getElementById('rem-budget-wrap');
@@ -88,6 +98,9 @@ export async function openReminderModal({ reminder = null, prefillTitle = '', li
   catSelect.addEventListener('change', () => {
     const show = catSelect.value === 'shopping' && !reminder?.linkedShoppingListId;
     smartBox.classList.toggle('hidden', !show);
+    if (catPreview) {
+      catPreview.innerHTML = renderReminderCategoryIcon(catSelect.value, 'md');
+    }
   });
 
   linkCheck.addEventListener('change', () => {
@@ -245,7 +258,7 @@ export async function renderReminders(container, { navigate }) {
     <section>
       <div class="toolbar">
         <div>
-          <h1 style="margin: 0; font-size: 1.4rem; font-weight: 900;">⏰ ${escapeHtml(t('reminders.title'))}</h1>
+          <h1 class="heading-with-icon" style="margin: 0; font-size: 1.4rem; font-weight: 900;">${renderIcon('reminders', 'md')} <span>${escapeHtml(t('reminders.title'))}</span></h1>
           <span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('reminders.subtitle'))}</span>
         </div>
         <button type="button" id="btn-new-reminder" class="btn btn-blue">
@@ -259,7 +272,7 @@ export async function renderReminders(container, { navigate }) {
 
       ${sorted.length === 0 ? `
         <div class="empty-state">
-          <div style="font-size: 2.2rem; margin-bottom: 8px;">⏰</div>
+          <div style="margin-bottom: 10px;">${renderIcon('reminders', 'lg')}</div>
           <p style="margin: 0; font-weight: 600;">${escapeHtml(t('reminders.empty'))}</p>
         </div>
       ` : `
@@ -278,8 +291,8 @@ export async function renderReminders(container, { navigate }) {
             return `
               <article class="card" style="${r.isCompleted ? 'opacity: 0.6;' : ''}">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <span class="badge ${meta.badgeClass}">${meta.icon} ${escapeHtml(t('reminders.categories.' + r.category))}</span>
-                  <span style="font-size: 0.85rem; font-weight: 700; color: var(--blue);">⏰ ${escapeHtml(dateStr)}</span>
+                  <span class="badge ${meta.badgeClass}">${renderReminderCategoryIcon(r.category, 'sm')} <span>${escapeHtml(t('reminders.categories.' + r.category))}</span></span>
+                  <span class="inline-with-icon" style="font-size: 0.85rem; font-weight: 700; color: var(--blue);">${renderIcon('reminders', 'sm')} <span>${escapeHtml(dateStr)}</span></span>
                 </div>
 
                 <h3 style="margin: 10px 0 8px; font-size: 1.1rem; font-weight: 800; ${r.isCompleted ? 'text-decoration: line-through;' : ''}">
@@ -289,7 +302,7 @@ export async function renderReminders(container, { navigate }) {
                 ${linkedList ? `
                   <div style="padding: 10px 12px; border-radius: 12px; background-color: var(--primary-soft); color: var(--primary-soft-text); display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
                     <div>
-                      <div style="font-weight: 800; font-size: 0.85rem;">🛒 ${escapeHtml(t('reminders.linkedBadge'))}</div>
+                      <div class="inline-with-icon" style="font-weight: 800; font-size: 0.85rem;">${renderIcon('market', 'sm')} <span>${escapeHtml(t('reminders.linkedBadge'))}</span></div>
                       <div style="font-size: 0.8rem;">
                         ${escapeHtml(t('market.budgetLabel'))}: <strong>${escapeHtml(linkedList.budgetLimit > 0 ? formatMoney(linkedList.budgetLimit, linkedList.currency) : t('market.noBudget'))}</strong>
                       </div>

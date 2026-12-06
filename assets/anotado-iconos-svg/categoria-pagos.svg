@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Banknote -->
+  <rect x="8" y="16" width="46" height="28" rx="4" fill="#6EE7B7" stroke="#1E293B" stroke-width="2.6"/>
+  <!-- Inner decorative frame -->
+  <rect x="13" y="21" width="36" height="18" rx="2" fill="#D1FAE5" stroke="#059669" stroke-width="1.8"/>
+  <!-- Center emblem circle (no text/numbers) -->
+  <circle cx="31" cy="30" r="5.5" fill="#34D399" stroke="#1E293B" stroke-width="2"/>
+  <path d="M18 30H21M41 30H44" stroke="#059669" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Paid checkmark badge -->
+  <circle cx="48" cy="43" r="9" fill="#34D399" stroke="#1E293B" stroke-width="2.5"/>
+  <path d="M44 43L46.8 45.8L52.5 40" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

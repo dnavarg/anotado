@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Soft squircle -->
+  <rect x="8" y="8" width="48" height="48" rx="15" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.6"/>
+  <!-- 3 rounded pills representing the 3 pillars: Shopping (Teal), Reminders (Coral), Notes (Amber) -->
+  <rect x="16" y="18" width="32" height="7" rx="3.5" fill="#2DD4BF" stroke="#1E293B" stroke-width="2.2"/>
+  <rect x="16" y="28.5" width="24" height="7" rx="3.5" fill="#FB7185" stroke="#1E293B" stroke-width="2.2"/>
+  <rect x="16" y="39" width="28" height="7" rx="3.5" fill="#FBBF24" stroke="#1E293B" stroke-width="2.2"/>
+  <!-- Unifying green check badge on bottom right -->
+  <circle cx="45" cy="43" r="10" fill="#22C55E" stroke="#1E293B" stroke-width="2.4"/>
+  <path d="M40.5 43L43.5 46L49.5 40" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

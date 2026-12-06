@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Document page without any text -->
+  <path d="M16 10H38L48 20V52C48 53.6569 46.6569 55 45 55H16C14.3431 55 13 53.6569 13 52V13C13 11.3431 14.3431 10 16 10Z" fill="#E0F2FE" stroke="#1E293B" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M38 10V20H48" fill="#BAE6FD"/>
+  <path d="M38 10V20H48" stroke="#1E293B" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Decorative abstract data bars (no text) -->
+  <path d="M20 42H32M20 47H40" stroke="#64748B" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Outgoing export arrow -->
+  <path d="M24 34C25 25 32 22 43 22" stroke="#10B981" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M37 16L44 22L37 28" stroke="#10B981" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 34C25 25 32 22 43 22M37 16L44 22L37 28" stroke="#1E293B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -22,6 +22,7 @@ flowchart TD
         CURR["currency.js (CLP, USD, EUR, ARS, MXN)"]:::core
         THEME["theme.js (Sistema / Claro / Oscuro)"]:::core
         UI["ui.js (Modales, Confirmaciones, Toasts)"]:::core
+        ICONS["icons.js (Catálogo de 12 SVGs)"]:::core
         QR["qr.js (Generador QR SVG offline)"]:::core
     end
 
@@ -159,7 +160,7 @@ flowchart TD
 | `[data-edit-rem]` | Botón | **"✏️ Editar"** (abre `#reminder-form`). |
 | `[data-del-rem]` | Botón | **"🗑️ Eliminar"** (pide confirmación y limpia enlaces en notas). |
 
-* **Modal Recordatorio (`#reminder-form`):** `#rem-title`, `#rem-datetime`, `#rem-cat`, `#smart-link-section` (visible solo en categoría Compras), `#rem-link-list`, `#rem-budget-wrap` (`#rem-budget`), `#rem-cancel`.
+* **Modal Recordatorio (`#reminder-form`):** `#rem-title`, `#rem-datetime`, `#rem-cat` (con `#rem-cat-icon-preview` reactivo), `#smart-link-section` (visible solo en categoría Compras), `#rem-link-list`, `#rem-budget-wrap` (`#rem-budget`), `#rem-cancel`.
 
 ---
 

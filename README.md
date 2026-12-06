@@ -32,17 +32,17 @@ anotado/
 ├── manifest.json              # Configuración instalable en iPhone y Android
 ├── sw.js                      # Service Worker para uso 100% sin conexión
 ├── css/styles.css             # Sistema de diseño accesible y responsive (Master-Detail en Tablet)
-├── assets/                    # Isotipo oficial (check verde)
+├── assets/                    # Isotipo oficial y set de 12 iconos SVG vectoriales (anotado-iconos-svg/)
 ├── docs/
 │   ├── require.md             # Especificación de requisitos (PRD) y diagramas Mermaid
 │   └── ui-dictionary.md       # Diccionario de interfaz, botones y arquitectura
 ├── js/
 │   ├── app.js                 # Router, historial SPA y orquestador principal
-│   ├── core/                  # Módulo 0: IndexedDB, i18n, Multimoneda, Temas, UI y QR offline
+│   ├── core/                  # Módulo 0: IndexedDB, i18n, Multimoneda, Temas, UI, Iconos SVG y QR offline
 │   └── modules/               # Módulos desacoplados: Home, Compras, Reportes, Recordatorios, Notas
 ├── .github/workflows/ci.yml   # CI automático en Chromium (pruebas modulares + decodificación QR)
 └── tests/
-    └── module-tests.html      # Suite de pruebas modulares en navegador (56 pruebas)
+    └── module-tests.html      # Suite de pruebas modulares en navegador (61 pruebas)
 ```
 
 ## Cómo activar GitHub Pages (uso en celulares)

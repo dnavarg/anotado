@@ -7,6 +7,7 @@ import { getAll, getById, getByIndex } from '../core/db.js';
 import { t } from '../core/i18n.js';
 import { formatMoney, getDefaultCurrency } from '../core/currency.js';
 import { escapeHtml } from '../core/ui.js';
+import { renderIcon } from '../core/icons.js';
 import { calculateListTotals } from './market.js';
 
 /**
@@ -64,7 +65,7 @@ export async function renderHome(container, { navigate }) {
       <div class="hub-grid">
         <!-- Tarjeta 1: Supermercado -->
         <button type="button" class="hub-card hub-card-featured" data-nav="market">
-          <div class="hub-icon hub-icon-green" aria-hidden="true">🛒</div>
+          <div class="hub-icon hub-icon-green" aria-hidden="true">${renderIcon('market', 'lg')}</div>
           <div style="flex: 1; min-width: 0;">
             <div class="hub-title">
               <span>${escapeHtml(t('home.marketTitle'))}</span>
@@ -82,7 +83,7 @@ export async function renderHome(container, { navigate }) {
 
         <!-- Tarjeta 2: Recordatorios -->
         <button type="button" class="hub-card" data-nav="reminders">
-          <div class="hub-icon hub-icon-blue" aria-hidden="true">⏰</div>
+          <div class="hub-icon hub-icon-blue" aria-hidden="true">${renderIcon('reminders', 'lg')}</div>
           <div style="flex: 1; min-width: 0;">
             <div class="hub-title">${escapeHtml(t('home.remindersTitle'))}</div>
             <p class="hub-desc">${escapeHtml(t('home.remindersDesc'))}</p>
@@ -97,7 +98,7 @@ export async function renderHome(container, { navigate }) {
 
         <!-- Tarjeta 3: Notas -->
         <button type="button" class="hub-card" data-nav="notes">
-          <div class="hub-icon hub-icon-amber" aria-hidden="true">📝</div>
+          <div class="hub-icon hub-icon-amber" aria-hidden="true">${renderIcon('notes', 'lg')}</div>
           <div style="flex: 1; min-width: 0;">
             <div class="hub-title">${escapeHtml(t('home.notesTitle'))}</div>
             <p class="hub-desc">${escapeHtml(t('home.notesDesc'))}</p>

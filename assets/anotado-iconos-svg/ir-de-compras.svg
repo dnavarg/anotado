@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Mini checklist inside cart -->
+  <rect x="27" y="10" width="17" height="20" rx="2.5" transform="rotate(10 27 10)" fill="#E0F2FE" stroke="#1E293B" stroke-width="2.3"/>
+  <path d="M30 15L38 16.5M29 19.5L37 21M28 24L34 25" stroke="#0284C7" stroke-width="2" stroke-linecap="round"/>
+  <!-- Small green check badge -->
+  <circle cx="19" cy="17" r="6" fill="#4ADE80" stroke="#1E293B" stroke-width="2.2"/>
+  <path d="M16.5 17L18.2 18.7L21.8 15" stroke="#1E293B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Cart body -->
+  <path d="M8 14H14L19.5 40H46L52 22H16" fill="#5EEAD4" fill-opacity="0.35"/>
+  <path d="M8 14H14L19.5 40H46L52 22H16" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Cart grid lines -->
+  <path d="M17.5 28H49.5M18.5 34H47.5M26 22L27.5 40M36 22L36 40M44 22L42.5 40" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Bottom handle bar -->
+  <path d="M19.5 40L18 45.5H47" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Wheels -->
+  <circle cx="22" cy="51" r="4" fill="#2DD4BF" stroke="#1E293B" stroke-width="2.5"/>
+  <circle cx="43" cy="51" r="4" fill="#2DD4BF" stroke="#1E293B" stroke-width="2.5"/>
+</svg>

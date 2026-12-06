@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Rising arrow line -->
+  <path d="M11 26L23 17L32 22L47 10" stroke="#0EA5E9" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M40 10H47V17" stroke="#0EA5E9" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bar chart -->
+  <rect x="10" y="36" width="8" height="16" rx="2" fill="#38BDF8" stroke="#1E293B" stroke-width="2.3"/>
+  <rect x="21" y="29" width="8" height="23" rx="2" fill="#34D399" stroke="#1E293B" stroke-width="2.3"/>
+  <rect x="32" y="23" width="8" height="29" rx="2" fill="#2DD4BF" stroke="#1E293B" stroke-width="2.3"/>
+  <!-- Mini summary document -->
+  <rect x="37" y="31" width="15" height="20" rx="2.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.3"/>
+  <path d="M41 36H48M41 40H46" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+  <!-- Magnifying glass -->
+  <circle cx="48" cy="46" r="5" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.2"/>
+  <path d="M52 50L56 54" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

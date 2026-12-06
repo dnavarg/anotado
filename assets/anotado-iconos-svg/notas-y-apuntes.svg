@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Notepad body -->
+  <rect x="14" y="10" width="32" height="44" rx="4" fill="#FDBA74" stroke="#1E293B" stroke-width="2.6"/>
+  <!-- Inner paper area -->
+  <rect x="19" y="14" width="23" height="36" rx="2" fill="#FFF7ED"/>
+  <!-- Spiral rings -->
+  <path d="M10 17H17M10 24.5H17M10 32H17M10 39.5H17M10 47H17" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Text lines -->
+  <path d="M23 21H36M23 27H34M23 33H30" stroke="#EA580C" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Pencil -->
+  <g transform="rotate(38 44 36)">
+    <rect x="40" y="18" width="8" height="28" rx="1.5" fill="#FACC15" stroke="#1E293B" stroke-width="2.3"/>
+    <path d="M40 23H48" stroke="#1E293B" stroke-width="2"/>
+    <rect x="40" y="18" width="8" height="5" rx="1" fill="#FB7185" stroke="#1E293B" stroke-width="2"/>
+    <path d="M40 46L44 53L48 46H40Z" fill="#FED7AA" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M43 51L44 53L45 51H43Z" fill="#1E293B"/>
+  </g>
+</svg>

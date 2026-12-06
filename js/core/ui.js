@@ -6,6 +6,7 @@
  */
 
 import { t } from './i18n.js';
+import { renderIcon } from './icons.js';
 
 let dialogInitialized = false;
 let supportsDisplayTransition;
@@ -233,7 +234,7 @@ export function showToast(message, options = 2800) {
   }
 }
 
-export function openModal(title, bodyHtml) {
+export function openModal(title, bodyHtml, { icon = null } = {}) {
   const dialog = document.getElementById('modal-root');
   if (!dialog) return;
 
@@ -249,10 +250,12 @@ export function openModal(title, bodyHtml) {
 
   restoreToastRootToBody();
 
+  const iconHtml = icon ? renderIcon(icon, 'md') : '';
+
   dialog.innerHTML = `
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="modal-title" class="modal-title">${escapeHtml(title)}</h2>
+        <h2 id="modal-title" class="modal-title">${iconHtml}<span>${escapeHtml(title)}</span></h2>
         <button type="button" class="btn-icon" id="modal-close-btn" aria-label="${escapeHtml(t('app.close'))}">✕</button>
       </div>
       <div id="modal-body">${bodyHtml}</div>

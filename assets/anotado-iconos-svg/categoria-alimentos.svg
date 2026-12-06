@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Baguette / Bread behind -->
+  <g transform="rotate(-32 39 29)">
+    <rect x="31" y="10" width="15" height="36" rx="7.5" fill="#FBBF24" stroke="#1E293B" stroke-width="2.5"/>
+    <path d="M35 18L42 21M35 25L42 28M35 32L42 35" stroke="#B45309" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <!-- Apple -->
+  <path d="M23 23C16 22 10 27 11 36C12 45 18 51 23 50C25 49.5 26 49.5 28 50C33 51 39 45 40 36C41 27 35 22 28 23C26.5 23.3 24.5 23.3 23 23Z" fill="#FB7185" stroke="#1E293B" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Apple stem and leaf -->
+  <path d="M25.5 23C25.5 19 27 16 29 14" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M25.5 20C21 19 18 16 20 13C24 13 26 16 25.5 20Z" fill="#4ADE80" stroke="#1E293B" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Small bread roll in front -->
+  <rect x="27" y="40" width="26" height="13" rx="6.5" fill="#F59E0B" stroke="#1E293B" stroke-width="2.5"/>
+  <path d="M34 42L36 47M40 42L42 47M46 42L48 47" stroke="#92400E" stroke-width="2" stroke-linecap="round"/>
+</svg>

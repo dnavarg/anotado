@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Local storage cloud / vault -->
+  <path d="M19 42H16C11.0294 42 7 37.9706 7 33C7 28.3675 10.5001 24.5529 15.0046 24.0545C16.6512 16.6011 23.2966 11 31.25 11C40.5008 11 48 18.4992 48 27.75C48 28.0558 47.9918 28.3597 47.9756 28.6615C52.4959 29.555 56 33.5413 56 38.3333C56 43.6721 51.6721 48 46.3333 48H43" fill="#E0F2FE" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Downward incoming arrow -->
+  <path d="M31.5 26V47" stroke="#1E293B" stroke-width="7.5" stroke-linecap="round"/>
+  <path d="M23 40L31.5 48.5L40 40" stroke="#1E293B" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M31.5 26V47" stroke="#34D399" stroke-width="3.8" stroke-linecap="round"/>
+  <path d="M23 40L31.5 48.5L40 40" stroke="#34D399" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Base tray -->
+  <path d="M20 54H43" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+</svg>

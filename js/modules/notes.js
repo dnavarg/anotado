@@ -6,6 +6,7 @@
 import { createId, deleteRecord, getAll, putRecord } from '../core/db.js';
 import { t } from '../core/i18n.js';
 import { closeModal, confirmModal, escapeHtml, openModal } from '../core/ui.js';
+import { renderIcon } from '../core/icons.js';
 import { openReminderModal } from './reminders.js';
 
 let searchTerm = '';
@@ -59,7 +60,7 @@ function openNoteModal(note, onSaved) {
     </form>
   `;
 
-  openModal(isEdit ? t('notes.editNote') : t('notes.newNote'), html);
+  openModal(isEdit ? t('notes.editNote') : t('notes.newNote'), html, { icon: 'notes' });
 
   const typeSelect = document.getElementById('note-type');
   const contentArea = document.getElementById('note-content');
@@ -141,7 +142,7 @@ function renderNotesList(listContainer, notes, { navigate, onReload }) {
   if (filtered.length === 0) {
     listContainer.innerHTML = `
       <div class="empty-state">
-        <div style="font-size: 2.2rem; margin-bottom: 8px;">📝</div>
+        <div style="margin-bottom: 10px;">${renderIcon('notes', 'lg')}</div>
         <p style="margin: 0; font-weight: 600;">${escapeHtml(t('notes.empty'))}</p>
       </div>
     `;
@@ -156,7 +157,7 @@ function renderNotesList(listContainer, notes, { navigate, onReload }) {
             <div style="display: flex; align-items: center; gap: 6px;">
               <span class="badge badge-amber">${escapeHtml(n.tag || '#General')}</span>
               ${n.isPinned ? `<span class="badge badge-green">📌</span>` : ''}
-              ${n.linkedReminderId ? `<span class="badge badge-blue">⏰ ${escapeHtml(t('notes.linkedReminder'))}</span>` : ''}
+              ${n.linkedReminderId ? `<span class="badge badge-blue">${renderIcon('reminders', 'sm')} <span>${escapeHtml(t('notes.linkedReminder'))}</span></span>` : ''}
             </div>
             <button type="button" class="btn btn-sm btn-ghost" data-alarm-note="${escapeHtml(n.id)}">
               🔔 ${escapeHtml(t('notes.createAlarm'))}
@@ -262,7 +263,7 @@ export async function renderNotes(container, { navigate }) {
     <section>
       <div class="toolbar">
         <div>
-          <h1 style="margin: 0; font-size: 1.4rem; font-weight: 900;">📝 ${escapeHtml(t('notes.title'))}</h1>
+          <h1 class="heading-with-icon" style="margin: 0; font-size: 1.4rem; font-weight: 900;">${renderIcon('notes', 'md')} <span>${escapeHtml(t('notes.title'))}</span></h1>
           <span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('notes.subtitle'))}</span>
         </div>
         <button type="button" id="btn-new-note" class="btn btn-amber">

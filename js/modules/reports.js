@@ -7,6 +7,7 @@ import { getAll } from '../core/db.js';
 import { t } from '../core/i18n.js';
 import { CURRENCIES, formatMoney, getDefaultCurrency } from '../core/currency.js';
 import { closeModal, escapeHtml, openModal, showToast } from '../core/ui.js';
+import { getMarketCategoryIconName, renderIcon } from '../core/icons.js';
 import {
   buildCompletedSummary,
   parseLocalDateToNoonMs,
@@ -397,16 +398,16 @@ function openAnnualSummaryModal(report, locale) {
 
       <div style="display: flex; flex-direction: column; gap: 8px;">
         <button type="button" id="btn-annual-copy" class="btn btn-primary" style="width: 100%;">
-          💬 ${escapeHtml(t('reports.copyAnnualBtn'))}
+          ${renderIcon('shareQr', 'sm')} <span>${escapeHtml(t('reports.copyAnnualBtn'))}</span>
         </button>
         <button type="button" id="btn-annual-csv" class="btn btn-ghost" style="width: 100%;">
-          📄 ${escapeHtml(t('reports.downloadCsvBtn'))}
+          ${renderIcon('export', 'sm')} <span>${escapeHtml(t('reports.downloadCsvBtn'))}</span>
         </button>
       </div>
     </div>
   `;
 
-  openModal(`${t('reports.annualSummaryTitle')} ${annual.year}`, html);
+  openModal(`${t('reports.annualSummaryTitle')} ${annual.year}`, html, { icon: 'reports' });
 
   document.getElementById('btn-annual-copy')?.addEventListener('click', async () => {
     const text = formatAnnualSummaryText(annual, locale);
@@ -464,7 +465,7 @@ export async function renderReports(container, { navigate } = {}) {
     <section>
       <div class="toolbar">
         <div>
-          <h1 style="margin: 0; font-size: 1.4rem; font-weight: 900;">📊 ${escapeHtml(t('reports.title'))}</h1>
+          <h1 class="heading-with-icon" style="margin: 0; font-size: 1.4rem; font-weight: 900;">${renderIcon('reports', 'md')} <span>${escapeHtml(t('reports.title'))}</span></h1>
           <span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('reports.subtitle'))}</span>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -478,7 +479,7 @@ export async function renderReports(container, { navigate } = {}) {
           ` : ''}
           ${report.tripsCount > 0 ? `
             <button type="button" id="btn-reports-share" class="btn btn-sm btn-primary">
-              💬 ${escapeHtml(t('reports.shareReport'))}
+              ${renderIcon('shareQr', 'sm')} <span>${escapeHtml(t('reports.shareReport'))}</span>
             </button>
           ` : ''}
         </div>
@@ -486,7 +487,7 @@ export async function renderReports(container, { navigate } = {}) {
 
       ${report.totalArchivedCount === 0 ? `
         <div class="empty-state">
-          <div style="font-size: 2.2rem; margin-bottom: 8px;">📊</div>
+          <div style="margin-bottom: 10px;">${renderIcon('reports', 'lg')}</div>
           <p style="margin: 0; font-weight: 600;">${escapeHtml(t('reports.emptyState'))}</p>
         </div>
       ` : `
@@ -630,11 +631,13 @@ export async function renderReports(container, { navigate } = {}) {
           <div class="card" style="margin-bottom: 16px;">
             <h2 style="margin: 0 0 12px; font-size: 1.05rem; font-weight: 800;">🏷️ ${escapeHtml(t('reports.categoryBreakdown'))}</h2>
             <div style="display: flex; flex-direction: column; gap: 12px;">
-              ${report.categories.map((c) => `
+              ${report.categories.map((c) => {
+                const catIcon = getMarketCategoryIconName(c.category);
+                return `
                 <div class="report-bar-row">
                   <div class="report-bar-header">
-                    <span style="font-weight: 700;">
-                      ${escapeHtml(t('market.categories.' + c.category))}
+                    <span class="inline-with-icon" style="font-weight: 700;">
+                      ${catIcon ? renderIcon(catIcon, 'sm') : ''}<span>${escapeHtml(t('market.categories.' + c.category))}</span>
                       <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">(${c.count})</span>
                     </span>
                     <span class="mono-num" style="font-size: 0.92rem;">
@@ -644,7 +647,8 @@ export async function renderReports(container, { navigate } = {}) {
                   </div>
                   <progress class="budget-progress" max="100" value="${c.pct}" aria-label="${escapeHtml(t('market.categories.' + c.category))}"></progress>
                 </div>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           </div>
 

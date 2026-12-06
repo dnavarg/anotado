@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- QR Finder Patterns -->
+  <rect x="10" y="10" width="16" height="16" rx="2.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.6"/>
+  <rect x="15" y="15" width="6" height="6" rx="1" fill="#1E293B"/>
+  
+  <rect x="34" y="10" width="16" height="16" rx="2.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.6"/>
+  <rect x="39" y="15" width="6" height="6" rx="1" fill="#1E293B"/>
+  
+  <rect x="10" y="34" width="16" height="16" rx="2.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.6"/>
+  <rect x="15" y="39" width="6" height="6" rx="1" fill="#1E293B"/>
+  
+  <!-- QR Data Modules -->
+  <rect x="29" y="12" width="3" height="6" rx="1" fill="#1E293B"/>
+  <rect x="29" y="22" width="3" height="8" rx="1" fill="#1E293B"/>
+  <rect x="12" y="29" width="8" height="3" rx="1" fill="#1E293B"/>
+  <rect x="23" y="29" width="4" height="3" rx="1" fill="#1E293B"/>
+  <rect x="35" y="29" width="7" height="3" rx="1" fill="#1E293B"/>
+  <rect x="29" y="35" width="3" height="7" rx="1" fill="#1E293B"/>
+  <rect x="29" y="45" width="5" height="5" rx="1" fill="#1E293B"/>
+
+  <!-- Share node badge -->
+  <circle cx="45" cy="45" r="11" fill="#38BDF8" stroke="#1E293B" stroke-width="2.5"/>
+  <circle cx="41" cy="45" r="2.2" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.6"/>
+  <circle cx="48" cy="41" r="2.2" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.6"/>
+  <circle cx="48" cy="49" r="2.2" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.6"/>
+  <path d="M42.8 44L46.2 42M42.8 46L46.2 48" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

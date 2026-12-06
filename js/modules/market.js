@@ -7,6 +7,7 @@ import { createId, deleteByIndex, deleteRecord, getAll, getById, getByIndex, put
 import { t } from '../core/i18n.js';
 import { CURRENCIES, formatMoney, getDefaultCurrency, parseNumericInput, parseQuantityInput } from '../core/currency.js';
 import { closeModal, confirmModal, escapeHtml, openModal, showToast } from '../core/ui.js';
+import { getMarketCategoryIconName, renderIcon } from '../core/icons.js';
 import { generateQrSvg } from '../core/qr.js';
 
 const CATEGORY_KEYS = ['Abarrotes', 'Lácteos', 'Carnes', 'Verduras', 'Panadería', 'Limpieza', 'Perfumería', 'Otros'];
@@ -848,10 +849,10 @@ function openTransferListsModal(lists, productsByList, onImported) {
     <div style="display: flex; flex-direction: column; gap: 14px;">
       <div class="transfer-tabs" role="tablist">
         <button type="button" id="tab-transfer-export" class="btn btn-sm ${activeTab === 'export' ? 'btn-primary' : 'btn-ghost'}" role="tab" aria-selected="${activeTab === 'export' ? 'true' : 'false'}">
-          📤 ${escapeHtml(t('market.transferTabExport'))}
+          ${renderIcon('export', 'sm')} <span>${escapeHtml(t('market.transferTabExport'))}</span>
         </button>
         <button type="button" id="tab-transfer-import" class="btn btn-sm ${activeTab === 'import' ? 'btn-primary' : 'btn-ghost'}" role="tab" aria-selected="${activeTab === 'import' ? 'true' : 'false'}">
-          📥 ${escapeHtml(t('market.transferTabImport'))}
+          ${renderIcon('import', 'sm')} <span>${escapeHtml(t('market.transferTabImport'))}</span>
         </button>
       </div>
 
@@ -872,7 +873,7 @@ function openTransferListsModal(lists, productsByList, onImported) {
             <div class="transfer-list-picker">
               ${lists.map((l) => `
                 <label class="switch-row" style="padding: 8px 10px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border);">
-                  <span style="font-weight: 700; font-size: 0.9rem;">${l.isArchived ? '📦' : '🛒'} ${escapeHtml(l.title)} <span style="color: var(--text-muted); font-weight: 600;">(${(productsByList.get(l.id) || []).length})</span></span>
+                  <span class="inline-with-icon" style="font-weight: 700; font-size: 0.9rem;">${l.isArchived ? '📦' : renderIcon('market', 'sm')} <span>${escapeHtml(l.title)}</span> <span style="color: var(--text-muted); font-weight: 600;">(${(productsByList.get(l.id) || []).length})</span></span>
                   <input type="checkbox" data-export-check="${escapeHtml(l.id)}" ${selectedIds.has(l.id) ? 'checked' : ''} />
                 </label>
               `).join('')}
@@ -883,10 +884,10 @@ function openTransferListsModal(lists, productsByList, onImported) {
 
           <div style="display: flex; flex-direction: column; gap: 8px;">
             <button type="button" id="btn-export-share-link" class="btn btn-primary" style="width: 100%;">
-              🔗 ${escapeHtml(t('market.exportLinkBtn'))}
+              ${renderIcon('shareQr', 'sm')} <span>${escapeHtml(t('market.exportLinkBtn'))}</span>
             </button>
             <button type="button" id="btn-export-download-file" class="btn btn-ghost" style="width: 100%;">
-              📄 ${escapeHtml(t('market.exportFileBtn'))}
+              ${renderIcon('export', 'sm')} <span>${escapeHtml(t('market.exportFileBtn'))}</span>
             </button>
           </div>
         `}
@@ -900,7 +901,7 @@ function openTransferListsModal(lists, productsByList, onImported) {
               placeholder="${escapeHtml(t('market.importLinkPlaceholder'))}" />
           </div>
           <button type="submit" id="btn-import-from-link" class="btn btn-primary" style="width: 100%;">
-            🔗 ${escapeHtml(t('market.importLinkBtn'))}
+            ${renderIcon('import', 'sm')} <span>${escapeHtml(t('market.importLinkBtn'))}</span>
           </button>
         </form>
 
@@ -909,7 +910,7 @@ function openTransferListsModal(lists, productsByList, onImported) {
             <label>${escapeHtml(t('market.importFileLabel'))}</label>
           </div>
           <button type="button" id="btn-import-from-file" class="btn btn-ghost" style="width: 100%;">
-            📄 ${escapeHtml(t('market.importFileBtn'))}
+            ${renderIcon('import', 'sm')} <span>${escapeHtml(t('market.importFileBtn'))}</span>
           </button>
           <input id="import-list-file" type="file" accept=".json,application/json" class="hidden" />
         </div>
@@ -917,7 +918,7 @@ function openTransferListsModal(lists, productsByList, onImported) {
     </div>
   `;
 
-  openModal(t('market.transferModalTitle'), html);
+  openModal(t('market.transferModalTitle'), html, { icon: 'shareQr' });
 
   const tabExport = document.getElementById('tab-transfer-export');
   const tabImport = document.getElementById('tab-transfer-import');
@@ -970,8 +971,8 @@ function openTransferListsModal(lists, productsByList, onImported) {
 
     if (qrSvg) {
       previewBox.innerHTML = `
-        <div style="font-weight: 800; font-size: 0.9rem; margin-bottom: 10px;">
-          📷 ${escapeHtml(t('market.exportQrTitle'))}
+        <div class="inline-with-icon" style="justify-content: center; font-weight: 800; font-size: 0.9rem; margin-bottom: 10px;">
+          ${renderIcon('shareQr', 'sm')} <span>${escapeHtml(t('market.exportQrTitle'))}</span>
         </div>
         ${qrSvg}
         <p style="margin: 10px 0 0; font-size: 0.82rem; color: var(--text-muted);">
@@ -1113,7 +1114,7 @@ async function renderListsManager(container, stickyBar, { navigate }) {
     <section>
       <div class="toolbar">
         <div>
-          <h1 style="margin: 0; font-size: 1.4rem; font-weight: 900;">🛒 ${escapeHtml(t('market.myLists'))}</h1>
+          <h1 class="heading-with-icon" style="margin: 0; font-size: 1.4rem; font-weight: 900;">${renderIcon('market', 'md')} <span>${escapeHtml(t('market.myLists'))}</span></h1>
           <span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(t('market.myListsSubtitle'))}</span>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -1121,17 +1122,17 @@ async function renderListsManager(container, stickyBar, { navigate }) {
             + ${escapeHtml(t('market.newList'))}
           </button>
           <button type="button" id="btn-mgr-transfer" class="btn btn-ghost">
-            ⇄ ${escapeHtml(t('market.transferBtn'))}
+            ${renderIcon('shareQr', 'sm')} <span>${escapeHtml(t('market.transferBtn'))}</span>
           </button>
           <button type="button" id="btn-mgr-reports" class="btn btn-ghost">
-            📊 ${escapeHtml(t('market.reportsBtn'))}
+            ${renderIcon('reports', 'sm')} <span>${escapeHtml(t('market.reportsBtn'))}</span>
           </button>
         </div>
       </div>
 
       ${sorted.length === 0 ? `
         <div class="empty-state">
-          <div style="font-size: 2.2rem; margin-bottom: 8px;">🛒</div>
+          <div style="margin-bottom: 10px;">${renderIcon('market', 'lg')}</div>
           <p style="margin: 0; font-weight: 600;">${escapeHtml(t('market.emptyListsManager'))}</p>
         </div>
       ` : `
@@ -1309,7 +1310,7 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
           ${totals.inCartCount > 0 ? `
             <button type="button" id="btn-clear-cart" class="btn btn-sm btn-ghost" style="color: var(--danger);">🗑️ ${escapeHtml(t('market.clearCart'))}</button>
           ` : ''}
-          <button type="button" id="btn-share-list" class="btn btn-sm btn-ghost">💬 ${escapeHtml(t('market.shareBtn'))}</button>
+          <button type="button" id="btn-share-list" class="btn btn-sm btn-ghost">${renderIcon('shareQr', 'sm')} <span>${escapeHtml(t('market.shareBtn'))}</span></button>
         </div>
       </div>
 
@@ -1321,9 +1322,10 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
         ${CATEGORY_KEYS.map((key) => {
           const count = allItems.filter((it) => it.category === key).length;
           if (count === 0) return '';
+          const catIcon = getMarketCategoryIconName(key);
           return `
             <button type="button" class="chip ${selectedCategory === key ? 'active' : ''}" data-cat="${key}" aria-pressed="${selectedCategory === key ? 'true' : 'false'}">
-              ${escapeHtml(t('market.categories.' + key))} (${count})
+              ${catIcon ? renderIcon(catIcon, 'sm') : ''}<span>${escapeHtml(t('market.categories.' + key))} (${count})</span>
             </button>
           `;
         }).join('')}
@@ -1332,13 +1334,15 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
       <!-- Lista de Productos -->
       ${visibleItems.length === 0 ? `
         <div class="empty-state">
-          <div style="font-size: 2.2rem; margin-bottom: 8px;">🛒</div>
+          <div style="margin-bottom: 10px;">${renderIcon('market', 'lg')}</div>
           <p style="margin: 0; font-weight: 600;">${escapeHtml(t('market.emptyList'))}</p>
         </div>
       ` : `
         <div class="product-list">
           ${visibleItems.map((item) => {
             const subtotal = (item.quantity || 0) * (item.unitPrice || 0);
+            const itemCat = item.category || 'Otros';
+            const itemCatIcon = getMarketCategoryIconName(itemCat);
             return `
               <div class="product-row ${item.inCart ? 'in-cart' : ''}">
                 <button type="button" class="check-circle ${item.inCart ? 'checked' : ''}"
@@ -1353,7 +1357,7 @@ export async function renderMarket(container, stickyBar, { navigate, params = {}
                   <div class="product-sub">
                     <span>${escapeHtml(item.quantity)} ${escapeHtml(item.unit || 'un')} × ${escapeHtml(formatMoney(item.unitPrice, activeList.currency))}</span>
                     <span class="badge badge-green" style="font-size: 0.75rem; padding: 2px 8px;">
-                      ${escapeHtml(t('market.categories.' + (item.category || 'Otros')))}
+                      ${itemCatIcon ? renderIcon(itemCatIcon, 'sm') : ''}<span>${escapeHtml(t('market.categories.' + itemCat))}</span>
                     </span>
                   </div>
                 </div>
