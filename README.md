@@ -32,7 +32,7 @@ anotado/
 ├── manifest.json              # Configuración instalable en iPhone y Android
 ├── sw.js                      # Service Worker para uso 100% sin conexión
 ├── css/styles.css             # Sistema de diseño accesible y responsive (Master-Detail en Tablet)
-├── assets/                    # Isotipo oficial y set de 12 iconos SVG vectoriales (anotado-iconos-svg/)
+├── assets/                    # Isotipo oficial y set de 13 iconos SVG vectoriales (anotado-iconos-svg/)
 ├── docs/
 │   ├── require.md             # Especificación de requisitos (PRD) y diagramas Mermaid
 │   └── ui-dictionary.md       # Diccionario de interfaz, botones y arquitectura

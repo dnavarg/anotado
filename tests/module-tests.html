@@ -324,9 +324,9 @@
         annualCsv.startsWith('\uFEFF') && annualCsv.includes('Mes,Compras,Gastado') && annualCsv.includes('Enero') && annualCsv.includes('Febrero')
       );
 
-      // Gate 0 / UI: Catálogo de 12 iconos SVG vectoriales, carga real y precaché en Service Worker
+      // Gate 0 / UI: Catálogo de 13 iconos SVG vectoriales, carga real y precaché en Service Worker
       const iconEntries = Object.entries(ICONS);
-      assert('ICONS registra exactamente 12 iconos SVG', iconEntries.length === 12);
+      assert('ICONS registra exactamente 13 iconos SVG', iconEntries.length === 13);
       const sampleImg = renderIcon('market', 'lg');
       assert('renderIcon genera <img> accesible con clases de tamaño',
         sampleImg.includes('src="./assets/anotado-iconos-svg/ir-de-compras.svg"') &&
@@ -350,14 +350,14 @@
           break;
         }
       }
-      assert('Los 12 archivos SVG existen y devuelven <svg> válido por HTTP', allSvgsValid);
+      assert('Los 13 archivos SVG existen y devuelven <svg> válido por HTTP', allSvgsValid);
 
       const swRes = await fetch('../sw.js');
       const swText = swRes.ok ? await swRes.text() : '';
       const allInSw = swRes.ok &&
         swText.includes("'./js/core/icons.js'") &&
         iconEntries.every(([, relPath]) => swText.includes(`'${relPath}'`));
-      assert('sw.js precachea js/core/icons.js y los 12 SVG para uso 100% offline', allInSw);
+      assert('sw.js precachea js/core/icons.js y los 13 SVG para uso 100% offline', allInSw);
 
       const passed = results.filter((r) => r.ok).length;
       const root = document.getElementById('results');

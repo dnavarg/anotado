@@ -1,4 +1,4 @@
-const CACHE_NAME = 'anotado-v2.4.0';
+const CACHE_NAME = 'anotado-v2.4.1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS_TO_CACHE = [
   './assets/icon-512.png',
   './assets/icon-512-maskable.png',
   './assets/anotado-iconos-svg/anotado-isotipo-bueno.svg',
+  './assets/anotado-iconos-svg/home.svg',
   './assets/anotado-iconos-svg/ir-de-compras.svg',
   './assets/anotado-iconos-svg/mis-recordatorios.svg',
   './assets/anotado-iconos-svg/notas-y-apuntes.svg',

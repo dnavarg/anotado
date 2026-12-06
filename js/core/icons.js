@@ -7,6 +7,7 @@ export const ICON_BASE_PATH = './assets/anotado-iconos-svg';
 
 export const ICONS = Object.freeze({
   brand: `${ICON_BASE_PATH}/anotado-isotipo-bueno.svg`,
+  home: `${ICON_BASE_PATH}/home.svg`,
   market: `${ICON_BASE_PATH}/ir-de-compras.svg`,
   reminders: `${ICON_BASE_PATH}/mis-recordatorios.svg`,
   notes: `${ICON_BASE_PATH}/notas-y-apuntes.svg`,

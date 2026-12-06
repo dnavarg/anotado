@@ -22,7 +22,7 @@ flowchart TD
         CURR["currency.js (CLP, USD, EUR, ARS, MXN)"]:::core
         THEME["theme.js (Sistema / Claro / Oscuro)"]:::core
         UI["ui.js (Modales, Confirmaciones, Toasts)"]:::core
-        ICONS["icons.js (Catálogo de 12 SVGs)"]:::core
+        ICONS["icons.js (Catálogo de 13 SVGs)"]:::core
         QR["qr.js (Generador QR SVG offline)"]:::core
     end
 

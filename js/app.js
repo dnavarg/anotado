@@ -284,7 +284,7 @@ function renderSidebar() {
   if (!sidebar) return;
 
   const items = [
-    { key: 'home', iconHtml: '🏠', label: t('app.backToMenu') },
+    { key: 'home', iconHtml: renderIcon('home', 'md'), label: t('app.backToMenu') },
     { key: 'market', iconHtml: renderIcon('market', 'md'), label: t('home.marketTitle') },
     { key: 'reports', iconHtml: renderIcon('reports', 'md'), label: t('market.reportsBtn') },
     { key: 'reminders', iconHtml: renderIcon('reminders', 'md'), label: t('home.remindersTitle') },
@@ -342,7 +342,7 @@ async function renderTopbar() {
     <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
       ${showBack ? `
         <button type="button" id="top-back-btn" class="btn btn-sm btn-ghost mobile-only">
-          ◀ ${escapeHtml(t('app.backToMenu'))}
+          ◀ ${renderIcon('home', 'sm')} <span>${escapeHtml(t('app.backToMenu'))}</span>
         </button>
       ` : `
         <div class="brand mobile-only">
